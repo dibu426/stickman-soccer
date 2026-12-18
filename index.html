@@ -146,6 +146,10 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 @media(max-width:500px){#teams button{gap:.46em;padding:.85em .54em}}
 </style>
 <link rel="stylesheet" href="career.css">
+<link rel="stylesheet" href="touch.css">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Arcade 7v7 stickman soccer with friendlies, a cup, penalties and a full career mode.">
 </head>
 <body>
@@ -187,6 +191,13 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <button class="icon" id="expand" aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
 <button class="icon" id="pauseBtn" aria-label="Pause" title="Pause (Esc)" hidden><svg><use href="#pause"/></svg></button>
 </div>
+<div id="touch" hidden>
+<div id="stickZone"><div id="stick"><i></i></div></div>
+<div id="pads">
+<button data-key="KeyI" id="padThrough">Through</button><button data-key="KeyL" id="padLob">Cross</button>
+<button data-key="KeyM" id="padPass">Pass</button><button data-key="KeyJ" id="padShoot">Shoot</button>
+</div>
+</div>
 <div id="announce" role="status" aria-live="polite" class="sr"></div>
 <dialog id="pick" aria-labelledby="pickTitle">
 <button class="icon close" aria-label="Close"><svg><use href="#close"/></svg></button>
@@ -202,6 +213,14 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <button class="icon close" aria-label="Close controls"><svg><use href="#close"/></svg></button>
 <h3 id="helpTitle">Controls</h3>
 <div class="tip">Your team attacks the right goal <b>→</b></div>
+<ul class="touchHelp">
+<li><b>Left thumb</b> Drag to move and aim. Drag further to sprint.</li>
+<li><b>Shoot</b> Hold, then let go in the green zone.</li>
+<li><b>Pass, Through, Cross</b> Go to the teammate you aim at.</li>
+<li><b>Defending</b> Hold Tackle to close in, tap Slide to lunge, tap Switch to change player.</li>
+<li><b>Penalties</b> Drag to aim, then hold and release Shoot. In goal, drag and tap Dive.</li>
+<li>Turn your phone sideways for a wider view.</li>
+</ul>
 <div class="grid">
 <div class="th">Keys</div><div class="th">Attacking</div><div class="th">Defending</div>
 <div><kbd>WASD</kbd> / <kbd>↑←↓→</kbd></div><div>Move &amp; aim</div><div>Move</div>
@@ -213,8 +232,8 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div><kbd>Shift</kbd> / <kbd>O</kbd> / <kbd>P</kbd></div><div>Sprint</div><div>Sprint</div>
 <div><kbd>Esc</kbd> · <kbd>H</kbd></div><div>Pause · Sound</div><div>Pause · Sound</div>
 </div>
-<p>Release J in the green zone for a power shot. Tap J as a cross arrives for a header or volley.</p>
-<p><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive.</p>
+<p class="keyHelp">Release J in the green zone for a power shot. Tap J as a cross arrives for a header or volley.</p>
+<p class="keyHelp"><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive.</p>
 <button class="secondary close">Got it</button>
 </dialog>
 <dialog id="paused" aria-labelledby="pausedTitle">
@@ -240,14 +259,16 @@ const game=$('game'), ctx=game.getContext('2d',{alpha:false}), held=new Set();
 const levels=Array.from(document.querySelectorAll('[data-level]'));
 let difficulty=1, match=null, paused=false, muted=false;
 const down=(...codes)=>codes.some(code=>held.has(code));
+const stick={x:0,y:0};
 function movement(){
+ if(stick.x||stick.y)return {x:stick.x,y:stick.y};
  const x=+down('ArrowRight','KeyD')-down('ArrowLeft','KeyA');
  const y=+down('ArrowDown','KeyS')-down('ArrowUp','KeyW');
  const scale=Math.hypot(x,y)||1;
  return {x:x/scale,y:y/scale}
 }
 function releaseKeys(){
- held.clear();
+ held.clear();stick.x=stick.y=0;
  if(match)match.charge=null;
  if(match?.pen?.charging){match.pen.charging=false;match.pen.charge=0}
 }
@@ -265,7 +286,7 @@ function scoreboard(m){
 }
 function inGame(value){
  $('home').hidden=value;
- for(const el of [game,$('pauseBtn'),$('scoreboard')])el.hidden=!value;
+ for(const el of [game,$('pauseBtn'),$('scoreboard'),$('touch')])el.hidden=!value;
  for(const el of document.querySelectorAll('dialog[open]'))el.close();
  document.activeElement.blur();paused=false;releaseKeys()
 }
@@ -1572,7 +1593,7 @@ function penReady(m){
 }
 function aimPenalty(s){
  const k=movement();
- if(k.x||k.y){s.aimX=Math.sign(k.x);s.aimY=Math.sign(k.y)}
+ if(k.x||k.y){s.aimX=Math.abs(k.x)<.38?0:Math.sign(k.x);s.aimY=Math.abs(k.y)<.38?0:Math.sign(k.y)}
 }
 function penButton(m,pressed){
  const s=m.pen;if(s.stage!=='ready')return;
@@ -1757,13 +1778,71 @@ function drawPens(m){
  rounded(c,-325,604,650,91,19,'#031738ed');
  c.font='1000 italic 24px Arial';c.fillStyle='#ffdf35';c.fillText(s.turn?'YOUR DIVE':'YOUR SHOT',0,635);
  c.font='700 18px Arial';c.fillStyle='#fff';
- c.fillText(s.turn?'Watch for orange. Aim with WASD or arrows, then press J.':'Aim with WASD or arrows. Hold J and release in green.',0,663);
+ c.fillText(s.turn?touchOn()?'Watch for orange. Drag left thumb to aim, then tap Dive.':'Watch for orange. Aim with WASD or arrows, then press J.':touchOn()?'Drag left thumb to aim. Hold Shoot, release in green.':'Aim with WASD or arrows. Hold J and release in green.',0,663);
  rounded(c,-164,675,328,8,4,'#425473');
  if(!s.turn){
   rounded(c,7,675,131,8,3,'#208c6b');rounded(c,138,675,26,8,3,'#e7464a');
   if(s.charge>0)rounded(c,-164,675,s.charge*328,8,3,s.charge>.92?'#f24443':s.charge>.52?'#50ffad':'#ffdf35')
  }else if(ready)rounded(c,-164,675,328*clamp(1-s.age/3,0,1),8,3,'#4deaff');
  c.restore()
+}
+
+// Touch controls send the same key events as a keyboard, so both follow one set of rules.
+const touchOn=()=>document.body.classList.contains('touch');
+function padLabels(m){
+ if(!touchOn())return;
+ const b=m.b,own=b.owner?b.owner.t===0:b.last?.t===0&&!!b.target,pen=m.pen;
+ const set=(id,text,hide)=>{const el=$(id);if(el.textContent!==text)el.textContent=text;if(el.hidden!==hide)el.hidden=hide};
+ set('padShoot',pen?pen.turn?'Dive':'Shoot':own?'Shoot':'Tackle',false);
+ set('padPass',b.owner===m.active?'Pass':'Switch',!!pen);
+ set('padLob',own?'Cross':'Slide',!!pen);
+ set('padThrough',own?'Through':'Press',!!pen)
+}
+function touchControls(){
+ const enable=()=>document.body.classList.add('touch');
+ if(matchMedia('(hover:none) and (pointer:coarse)').matches)enable();
+ document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')enable()},true);
+ document.addEventListener('contextmenu',e=>{if(touchOn()&&!e.target.matches('input'))e.preventDefault()});
+ const key=(type,code)=>document.dispatchEvent(new KeyboardEvent(type,{code}));
+ for(const el of document.querySelectorAll('[data-key]')){
+  let id=null;
+  el.addEventListener('pointerdown',e=>{
+   e.preventDefault();if(id!==null)return;
+   id=e.pointerId;try{el.setPointerCapture(id)}catch{}
+   el.classList.add('on');unlockAudio();key('keydown',el.dataset.key)
+  });
+  const up=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('on');key('keyup',el.dataset.key)};
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,up)
+ }
+ const zone=$('stickZone'),base=$('stick'),knob=base.firstElementChild;
+ let id=null,ox=0,oy=0;
+ const drag=e=>{
+  const r=base.offsetWidth/2,dx=e.clientX-ox,dy=e.clientY-oy,d=length(dx,dy),k=Math.min(1,r/(d||1));
+  knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)';
+  if(d<r*.22){stick.x=stick.y=0}
+  else{
+   // Snap near-straight drags, so a run along the line does not drift.
+   let x=dx/d,y=dy/d;if(Math.abs(x)<.2)x=0;if(Math.abs(y)<.2)y=0;
+   const l=length(x,y);stick.x=x/l;stick.y=y/l
+  }
+  const fast=d>r*1.15;base.classList.toggle('fast',fast);
+  if(fast&&!paused)held.add('ShiftLeft');else held.delete('ShiftLeft')
+ };
+ zone.addEventListener('pointerdown',e=>{
+  e.preventDefault();if(id!==null)return;
+  id=e.pointerId;try{zone.setPointerCapture(id)}catch{}
+  // The stick appears under the thumb, wherever it lands.
+  const z=zone.getBoundingClientRect(),r=base.offsetWidth/2;
+  ox=clamp(e.clientX,z.left+r,z.right-r);oy=clamp(e.clientY,z.top+r,z.bottom-r);
+  base.style.left=ox-z.left+'px';base.style.top=oy-z.top+'px';base.classList.add('on');drag(e)
+ });
+ zone.addEventListener('pointermove',e=>{if(e.pointerId===id)drag(e)});
+ const up=e=>{
+  if(e.pointerId!==id)return;
+  id=null;stick.x=stick.y=0;held.delete('ShiftLeft');base.classList.remove('on','fast');
+  base.style.left=base.style.top=knob.style.transform=''
+ };
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])zone.addEventListener(type,up)
 }
 
 let lastFrame=0,acc=0;
@@ -1777,7 +1856,7 @@ function frame(now){
    acc-=step
   }
   if(!match.pen&&$('timer').textContent!==stampFor(match.time))scoreboard(match);
-  render(match)
+  render(match);padLabels(match)
  }else acc=0;
  requestAnimationFrame(frame)
 }
@@ -1785,7 +1864,7 @@ function stampFor(time){
  const n=Math.ceil(time);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 const career=StickmanCareer({root:$('career'),nations,flag,sound,play:playFixture,home:showHome,setLevel,shapes:SHAPES,getLevel:()=>difficulty});
-controls();requestAnimationFrame(frame);
+controls();touchControls();requestAnimationFrame(frame);
 
 })();
 </script>

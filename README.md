@@ -20,7 +20,7 @@ Take over one of 12 teams or create your own club. Each season is 10 league matc
 
 ## Controls
 
-A keyboard is needed to play matches.
+On a phone or tablet, use the on-screen joystick and buttons: drag further to sprint, and hold Shoot for power. With a keyboard:
 
 | Keys | Attacking | Defending |
 | --- | --- | --- |
@@ -36,4 +36,5 @@ A keyboard is needed to play matches.
 
 - `index.html`: menus and match engine
 - `career.js`, `career.css`: career mode
+- `touch.css`: touch controls and phone layouts
 - `art.png`: title artwork

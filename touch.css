@@ -1,0 +1,75 @@
+/* Touch controls and phone layouts. */
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button{touch-action:manipulation}
+body{-webkit-user-select:none;-webkit-touch-callout:none}
+dialog{max-height:94dvh;overflow:auto}
+.touchHelp,#touch{display:none}
+.touch #touch:not([hidden]){display:block}
+.touch #help .grid,.touch #help .keyHelp{display:none}
+.touch .touchHelp{display:block;list-style:none;margin:0;padding:0;text-align:left;line-height:1.4}
+.touchHelp li{padding:.6em 0;border-top:1px solid #9bb9ff33}
+.touchHelp b{color:var(--yellow);display:block}
+.touch #help{width:30rem}
+
+#game,#stickZone,#pads button{touch-action:none}
+#stickZone{position:fixed;left:0;bottom:0;width:46%;height:72%}
+#stick{--d:clamp(6.6rem,30vmin,8.6rem);position:absolute;left:calc(env(safe-area-inset-left) + 1.4rem + var(--d)/2);top:calc(100% - env(safe-area-inset-bottom) - 1.4rem - var(--d)/2);width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ffffff73;background:#04153066;opacity:.75}
+#stick.on{opacity:1}
+#stick.fast{border-color:var(--yellow)}
+#stick i{position:absolute;inset:27%;border-radius:50%;background:#f4f9ff;border:2px solid #061534;opacity:.9}
+#pads{--b:clamp(4.4rem,19vmin,5.8rem);position:fixed;right:calc(env(safe-area-inset-right) + 1.1rem);bottom:calc(env(safe-area-inset-bottom) + 1.1rem);display:grid;grid-template-columns:var(--b) var(--b);gap:.6rem}
+#pads button{width:var(--b);height:var(--b);border-radius:50%;border:2px solid #ffffff8c;background:#061a3dc4;color:#fff;font-weight:800;font-size:1.02rem;transition:none;transform:none}
+#pads #padShoot{grid-column:2;grid-row:2;background:#ffd224e6;border-color:#fff3a6;color:#061534}
+#pads #padPass{background:#0b63e6d9}
+#pads button.on{filter:brightness(1.35);box-shadow:0 0 0 .3rem #ffffff59}
+
+#tools{right:calc(env(safe-area-inset-right) + 1.7rem)}
+#scoreboard{left:calc(env(safe-area-inset-left) + 1.7rem)}
+.cHead,.cTabs,.cBody{padding-left:calc(env(safe-area-inset-left) + 1.7rem)}
+.cBody,.cTabs{padding-right:calc(env(safe-area-inset-right) + 1.7rem)}
+
+@media (max-aspect-ratio:4/5){
+ #scoreboard{left:2vw}#tools{right:2vw}
+ /* Leave room for the mini map between the thumbs. */
+ #pads,#stickZone{margin-bottom:6.4rem}
+}
+/* Phones held sideways: less artwork margin, bigger menu. */
+@media (max-height:500px) and (min-aspect-ratio:3/2){
+ :root{--c:13px}
+ .start,.start .format{margin-top:0}
+ .start{font-size:min(1.55vw,2.45vh);margin-left:calc(env(safe-area-inset-left) + 1.2rem);width:37em;transform:none}
+ .start h1{width:64%}
+ .start .format{margin:.3em 0 .7em}
+ .setup{width:33em}
+ .matchup,#careerCard{margin-top:.6em!important}
+ .start .primary{margin-top:.4em}
+ .extras{margin-top:1.1em}
+ #tools{top:.7rem}#scoreboard{top:.7rem}
+ .cHead{padding-top:.6rem;padding-bottom:.4rem;min-height:0}
+ .cHead .cCrest.big{font-size:1.7rem}
+ .cTabs button{padding:.5rem 1rem}
+ .cBody{padding-top:.9rem}
+ #result,#paused,#level{padding:1rem 1.4rem}
+ #result h3,#paused h3{font-size:1.8rem}
+ #result h2{margin-bottom:.6rem}
+ .finalScores{margin-bottom:.7rem}.finalScores div{padding:.5rem 1rem}
+ .meter{margin:.3rem 0 .5rem}
+ dialog .primary{margin-top:.7rem}.secondary{margin-top:.7rem}
+}
+.cMake input{font-size:max(16px,1.05rem)}
+@media (max-width:860px){
+ /* Keep Buy and Sell in view while the stats scroll sideways. */
+ .cBuy{padding:.5rem .5rem}
+ .cPlayers td:last-child:has(.cBuy){position:sticky;right:-.9rem;padding-right:.9rem;background:#0a1f47;box-shadow:-.5rem 0 .6rem #0a1f47}
+ .cName{min-height:2.4rem}
+}
+@media (max-width:500px){
+ .cHead,.cBody{padding-left:1rem;padding-right:1rem}
+ .cTabs{padding:0 .4rem;gap:0;justify-content:space-between;scrollbar-width:none}
+ .cTabs button{padding:.8rem .42rem}
+}
+@media (max-height:500px) and (min-aspect-ratio:3/2){
+ .cHead{padding-right:calc(env(safe-area-inset-right) + 9.2rem)}
+ #career .cCols:not(.cSquad){grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+ #career .cCols.even:has(.cPlayers){grid-template-columns:minmax(0,1fr)}
+}
