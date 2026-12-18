@@ -1,0 +1,22 @@
+/* 1v1 window, in the same style as the other dialogs. */
+.modes button{flex:1 1 auto;font-size:1.2em}
+#versus{width:28rem}
+#versus .primary span{white-space:nowrap}
+.vTeam{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700;color:#c7d9f7}
+.vTeam select{font:700 max(16px,1rem) "Segoe UI",Arial,sans-serif;color:#fff;background:#061535;border:1px solid #5878ac;border-radius:.5rem;padding:.5rem .7rem;min-width:11rem}
+.vSmall,.vWait{margin:1.1rem 0;color:#b4c9ec;font-size:.95rem;line-height:1.45}
+.vWait{color:#ffe27a;margin-bottom:0}
+.vNote{margin:0 0 1rem;padding:.7rem .9rem;border-radius:.6rem;background:#ff54672e;color:#ffd5da;font-weight:600;line-height:1.4}
+.vJoin{display:flex;gap:.7rem}
+.vJoin .secondary{margin:0;flex:1}
+.vJoin input,.vLink{min-width:0;font:800 max(16px,1.1rem) Arial,sans-serif;color:#fff;background:#061535;border:1px solid #5878ac;border-radius:.6rem;padding:.7rem;user-select:text;-webkit-user-select:text}
+.vJoin input{width:8.5rem;text-align:center;letter-spacing:.12em;text-transform:uppercase}
+.vJoin input::placeholder{letter-spacing:0;text-transform:none;color:#8fa7cf}
+.vLink{width:100%;margin-top:1rem;font-size:16px;font-weight:500;color:#c7d9f7}
+.vCode{font:900 2.9rem/1 Arial,sans-serif;letter-spacing:.14em;margin:1.2rem 0 0 .14em;color:var(--yellow);user-select:text;-webkit-user-select:text}
+.vLocal{margin-top:1.2rem;border-top:1px solid #31507f}
+.vKeys{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem;text-align:left;font-size:.88rem;line-height:2;color:#c7d9f7}
+.vKeys b{display:block;color:#fff}
+.vKeys kbd{line-height:1.2}
+.touch .vLocal{display:none}
+.primary:disabled{opacity:.6;cursor:default}
