@@ -12,7 +12,7 @@ Arcade 7v7 stickman soccer that runs in the browser. No install and no build ste
 
 ## 1v1
 
-Pick **1v1**, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, F, G, R, T and Left Shift, player 2 uses the arrow keys, L, K, O, I and J.
+Pick **1v1**, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, E, F, G, R, T and Left Shift, player 2 uses the arrow keys, L, K, O, I, U and J.
 
 Online games connect the two browsers directly with [PeerJS](https://peerjs.com), using its public matchmaking service. Some school, work and mobile networks block this.
 
@@ -36,8 +36,20 @@ On a phone or tablet, use the on-screen joystick and buttons: drag further to sp
 | J / F | Shoot (hold for power) | Tackle |
 | L / K | Chip or cross | Slide tackle |
 | I | Through ball | Press |
+| E / Q | Skill move | Switch player |
 | Shift / O / P | Sprint | Sprint |
 | Esc / H | Pause / sound | Pause / sound |
+
+### Skill moves
+
+Press Skill with the ball. The direction you hold picks the move:
+
+- Towards goal: flick the ball over a defender
+- Up or down: sidestep
+- Back: spin turn
+- No direction: stepover
+
+A standing tackle into a skill move misses. A slide tackle can still stop any move except the flick. Each move uses some stamina.
 
 ## Files
 

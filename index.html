@@ -195,7 +195,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div id="touch" hidden>
 <div id="stickZone"><div id="stick"><i></i></div></div>
 <div id="pads">
-<button data-key="KeyI" id="padThrough">Through</button><button data-key="KeyL" id="padLob">Cross</button>
+<button data-key="KeyE" id="padSkill">Skill</button><button data-key="KeyI" id="padThrough">Through</button><button data-key="KeyL" id="padLob">Cross</button>
 <button data-key="KeyM" id="padPass">Pass</button><button data-key="KeyJ" id="padShoot">Shoot</button>
 </div>
 </div>
@@ -222,6 +222,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <li><b>Left thumb</b> Drag to move and aim. Drag further to sprint.</li>
 <li><b>Shoot</b> Hold, then let go in the green zone.</li>
 <li><b>Pass, Through, Cross</b> Go to the teammate you aim at.</li>
+<li><b>Skill</b> Beat a defender. Drag towards goal to flick the ball over them, up or down to sidestep, back to spin. With no direction you do a stepover.</li>
 <li><b>Defending</b> Hold Tackle to close in, tap Slide to lunge, tap Switch to change player.</li>
 <li><b>Penalties</b> Drag to aim, then hold and release Shoot. In goal, drag and tap Dive.</li>
 <li>Turn your phone sideways for a wider view.</li>
@@ -233,10 +234,11 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div><kbd>J</kbd> / <kbd>F</kbd></div><div>Shoot / head</div><div>Tackle / jockey</div>
 <div><kbd>L</kbd> / <kbd>K</kbd></div><div>Chip / cross</div><div>Slide tackle</div>
 <div><kbd>I</kbd></div><div>Through ball</div><div>Press</div>
-<div><kbd>Q</kbd> / <kbd>E</kbd></div><div>Switch on pass</div><div>Switch player</div>
+<div><kbd>E</kbd> / <kbd>Q</kbd></div><div>Skill move</div><div>Switch player</div>
 <div><kbd>Shift</kbd> / <kbd>O</kbd> / <kbd>P</kbd></div><div>Sprint</div><div>Sprint</div>
 <div><kbd>Esc</kbd> · <kbd>H</kbd></div><div>Pause · Sound</div><div>Pause · Sound</div>
 </div>
+<p class="keyHelp"><strong>Skill moves</strong> &nbsp;Press E while holding a direction: towards goal flicks the ball over a defender, up or down sidesteps, back spins away. With no direction you do a stepover. Each move uses some stamina.</p>
 <p class="keyHelp">Release J in the green zone for a power shot. Tap J as a cross arrives for a header or volley.</p>
 <p class="keyHelp"><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive.</p>
 <button class="secondary close">Got it</button>
@@ -378,7 +380,7 @@ function controls(){
  setupMenu();
  const actions={Space:0,KeyM:0,KeyL:1,KeyK:1,KeyF:2,KeyJ:2,KeyI:3,KeyQ:4,KeyE:4};
  // Same keyboard: [player, action]. Left hand side is player 1, right hand side is player 2.
- const duo={KeyG:[0,0],KeyT:[0,1],KeyF:[0,2],KeyR:[0,3],KeyK:[1,0],KeyI:[1,1],KeyL:[1,2],KeyO:[1,3]};
+ const duo={KeyG:[0,0],KeyT:[0,1],KeyF:[0,2],KeyR:[0,3],KeyE:[0,4],KeyK:[1,0],KeyI:[1,1],KeyL:[1,2],KeyO:[1,3],KeyU:[1,4]};
  const localKeys=['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftRight','KeyJ'];
  const playKeys=['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowDown','ArrowUp','ShiftLeft','ShiftRight','KeyO','KeyP',...Object.keys(actions)];
  $('play').onclick=()=>start();
@@ -582,6 +584,7 @@ function sound(type){
   case 'power':tone(186,39,.76,.42);tone(83,34,.45,.36);noise(930,.9,.49,.21);noise(220,.6,.36,.48);break;
   case 'post':for(const [i,f] of [657,994,1692,2630,3781].entries())tone(f,f*.991,.27/(i+1),.9-i*.11);noise(2410,1,.3,.13);break;
   case 'slide':noise(1140,.46,.26,.5,.01,.023);break;
+  case 'skill':noise(1700,.8,.2,.2,0,.05);tone(420,760,.06,.13);break;
   case 'tackle':tone(113,43,.47,.23);noise(620,.88,.44,.24);break;
   case 'save':tone(118,61,.36,.24);noise(810,.98,.34,.18);noise(1240,1.5,.075,.88,.05,.08);break;
   case 'whistle':whistle(0,.52);break;
@@ -632,7 +635,7 @@ function applyFixture(m,f){
 const human=(m,t)=>t===0||m.duel,isUser=(m,p)=>human(m,p.t)&&p===m.c[p.t].active;
 function createMatch(){
  const teams=[0,1].map(t=>[1,4,7,11,10,5,8].map((num,i)=>({t,i,num,x:0,y:0,vx:0,vy:0,fx:dir(t),fy:0,
-  phase:Math.random()*6.28,stamina:1,winded:false,slide:0,kick:0,rest:0,cool:0,grab:0,dive:0,diveDir:1,diveCD:0,tackle:0,think:0,run:0,sprint:false,step:0,sway:0,twist:0,bodyV:0,bodyW:0,heading:0,strike:0,closeTime:0,
+  phase:Math.random()*6.28,stamina:1,winded:false,slide:0,kick:0,rest:0,cool:0,grab:0,dive:0,diveDir:1,diveCD:0,tackle:0,think:0,run:0,sprint:false,step:0,sway:0,twist:0,bodyV:0,bodyW:0,heading:0,strike:0,closeTime:0,skill:0,move:'',skillCD:0,boost:0,stun:0,
   role:'GDWWSDM'[i],side:[0,-1,-1,1,0,1,0][i],pace:1,drain:1,touch:0,finish:1,power:1,steal:1,keep:1})));
  const m={scorers:[],duel:!!versus,c:[0,1].map(t=>({active:teams[t][4],charge:null,manual:0,auto:0,firstTime:0})),teams,players:teams.flat(),cfg:CONFIG[versus?1:difficulty],sides:[0,1].map(()=>({goals:0,shots:0,possession:0,saves:0})),
   b:{x:X,y:Y,z:0,vx:0,vy:0,vz:0,spin:0,tail:[],owner:null,last:null,target:null,kind:'',age:0,post:0},
@@ -669,7 +672,7 @@ function kickoff(m,t){
   let [x,y]=p.spot||init[p.i];
   if(t===p.t&&p.i===4)x=X-23;
   if((p.i===1||p.i===5)&&p.t!==t)x+=35;
-  Object.assign(p,{x:at(p.t,x),y,vx:0,vy:0,fx:dir(p.t),fy:0,rest:0,slide:0,kick:0,tackle:0,grab:0,dive:0,diveCD:0,cool:0,run:0,think:0,heading:0,strike:0,sway:0,twist:0,bodyV:0,bodyW:0,closeTime:0,stamina:Math.min(1,p.stamina+.3)})
+  Object.assign(p,{x:at(p.t,x),y,vx:0,vy:0,fx:dir(p.t),fy:0,rest:0,slide:0,kick:0,tackle:0,grab:0,dive:0,diveCD:0,cool:0,run:0,think:0,heading:0,strike:0,sway:0,twist:0,bodyV:0,bodyW:0,closeTime:0,skill:0,move:'',skillCD:0,boost:0,stun:0,stamina:Math.min(1,p.stamina+.3)})
  }
  m.c.forEach((c,i)=>c.active=m.teams[i][4]);give(m,m.teams[t][4],.8);
  Object.assign(m.b,{x:X,y:Y,post:0});m.freeze=.54;
@@ -689,8 +692,35 @@ function switchPlayer(m,t=0){
  });
  if(p){select(m,p);c.manual=1.8;if(!t||local())sound('select')}
 }
+// Skill moves. The direction held picks the move. A standing tackle into one misses,
+// and a slide tackle stops every move except the flick.
+const MOVES={step:{time:.3,speed:115},side:{time:.26,speed:430},turn:{time:.34,speed:235},flick:{time:.46,speed:310}};
+const FOOLED=[.95,.82,.62];
+function skillMove(m,p){
+ if(m.freeze>0||p.skill>0||p.skillCD>0||p.rest>0||p.stamina<.08)return;
+ const k=movement(p.t),ahead=k.x*dir(p.t),moving=k.x||k.y;
+ p.move=!moving?'step':ahead>.85?'flick':ahead<-.38?'turn':'side';
+ p.skill=MOVES[p.move].time;p.skillCD=p.skill+.7;p.stamina=Math.max(0,p.stamina-.12);m.c[p.t].charge=null;
+ p.from=Math.atan2(p.fy,p.fx);p.to=moving?Math.atan2(k.y,k.x):p.from;p.spin=p.to-p.from;
+ if(p.spin>Math.PI)p.spin-=TAU;if(p.spin<-Math.PI)p.spin+=TAU;
+ // Already facing back: go all the way round.
+ if(p.move==='turn'&&Math.abs(p.spin)<1)p.spin+=TAU;
+ // Close defenders can be sent the wrong way. A real opponent only hesitates, and only for a stepover.
+ for(const q of others(m,p).slice(1)){
+  if(dist(q,p)>105||q.slide>0||q.rest>0)continue;
+  if(isUser(m,q)){if(p.move==='step')q.stun=.18}
+  else if(Math.random()<FOOLED[m.duel?1:difficulty]){q.stun=p.move==='step'?.6:.42;q.tackle=0;q.closeTime=0}
+ }
+ particles(m,p.x,p.y,5,'grass');sound('skill')
+}
+function doSkill(p,dt){
+ const {time,speed}=MOVES[p.move],u=1-p.skill/time;
+ if(p.move==='step'){p.bodyV+=Math.sin(u*TAU*2)*95*dt;p.phase+=dt*22}
+ const a=p.move==='turn'?p.from+p.spin*Math.min(1,u*1.15):p.to,v=speed*p.pace*(p.move==='turn'&&u<.3?.35:1);
+ p.fx=Math.cos(a);p.fy=Math.sin(a);p.vx=Math.cos(p.to)*v;p.vy=Math.sin(p.to)*v
+}
 function tackle(m,p,slide){
- if(p.rest>0||p.slide>0||p.cool>0||p.kick>.13)return;
+ if(p.stun>0||p.rest>0||p.slide>0||p.cool>0||p.kick>.13)return;
  const b=m.b,e=b.owner||b,d=dist(p,e)||1;
  let ax=(e.x-p.x)/d,ay=(e.y-p.y)/d;
  if(isUser(m,p)&&d>160){
@@ -709,7 +739,7 @@ function command(m,key,t=0){
  if(m.mode!=='play')return;
  const c=m.c[t],p=c.active,b=m.b;
  if(key===4){
-  if(b.owner!==p)switchPlayer(m,t);
+  if(b.owner===p)skillMove(m,p);else switchPlayer(m,t);
   return
  }
  if(b.owner===p){
@@ -730,7 +760,7 @@ function releaseShot(m,t=0){
 }
 function kick(m,p,dx,dy,speed,z,kind,target=null){
  const d=length(dx,dy)||1,ax=dx/d,ay=dy/d,b=m.b;
- p.fx=ax;p.fy=ay;p.kick=.29;p.grab=0;p.bodyV-=ax*(kind==='shot'?4.3:2.4);p.bodyW+=ay*2;
+ p.skill=0;p.move='';p.fx=ax;p.fy=ay;p.kick=.29;p.grab=0;p.bodyV-=ax*(kind==='shot'?4.3:2.4);p.bodyW+=ay*2;
  m.firstTime=0;
  Object.assign(b,{owner:null,last:p,x:p.x+ax*23,y:p.y+ay*23,z:p.i===0?19:1,
   vx:ax*speed,vy:ay*speed,vz:z,kind,age:0,target,post:0});
@@ -816,7 +846,7 @@ function out(m,edge){
 function restart(m){
  const r=m.restart,team=m.teams[r.t],p=r.keeper?team[0]:best(team.slice(1),a=>dist(a,r));
  p.x=r.keeper?at(r.t,60):r.x;p.y=r.keeper?Y:r.y;
- Object.assign(p,{vx:0,vy:0,fx:dir(p.t),fy:0,slide:0,rest:0,tackle:0,kick:0});
+ Object.assign(p,{vx:0,vy:0,fx:dir(p.t),fy:0,slide:0,rest:0,tackle:0,kick:0,skill:0,move:'',boost:0,stun:0});
  m.mode='play';m.phase=0;give(m,p,.84);m.b.x=p.x;m.b.y=p.y;
  if(!r.keeper&&p.t)p.think=.2
 }
@@ -832,10 +862,14 @@ function control(m,p,dt){
  const defend=b.owner!==p&&(!b.owner||theirs),jockey=defend&&jockeying(p.t);
  const sprint=sprinting(p.t)&&(dx||dy)&&!jockey&&!p.winded;
  p.sprint=!!sprint;
+ if(p.move){
+  if(b.owner===p){if(p.skill>0){doSkill(p,dt);return}p.boost=.6;m.protect=Math.max(m.protect,.14)}
+  p.move='';p.skill=0
+ }
  if(sprint){p.stamina=Math.max(0,p.stamina-dt*.225*p.drain);if(p.stamina===0)p.winded=true}
  else p.stamina=Math.min(1,p.stamina+dt*((dx||dy)?.125:.205));
  if(p.stamina>.28)p.winded=false;
- const speed=(sprint?316:jockey?164:225)*(c.charge?.77:1)*p.pace;
+ const speed=(sprint?316:jockey?164:225)*(c.charge?.77:1)*(p.boost>0&&b.owner===p?1.2:1)*p.pace;
  if(!b.owner&&b.age>1.23&&dist(b,p)<173&&!dx&&!dy){run(p,b.x,b.y,211,dt,15);return}
  if(jockey&&dist(p,b)<64&&theirs&&p.cool<=0)tackle(m,p,false);
  else if(!b.owner&&b.target===p&&p.run>0&&c.manual<=0){
@@ -985,7 +1019,7 @@ function coaches(m){
 function simulatePlayers(m,dt){
  coaches(m);
  for(const p of m.players){
-  for(const name of ['grab','cool','rest','kick','tackle','run','think','dive','diveCD','heading','strike'])p[name]=Math.max(0,p[name]-dt);
+  for(const name of ['grab','cool','rest','kick','tackle','run','think','dive','diveCD','heading','strike','skill','skillCD','boost','stun'])p[name]=Math.max(0,p[name]-dt);
   if(p===m.b.owner)p.hold+=dt;
   p.sprint=false;
   if(p.slide>0){
@@ -994,6 +1028,7 @@ function simulatePlayers(m,dt){
    p.vx*=Math.exp(-2.6*dt);p.vy*=Math.exp(-2.6*dt);
    if(Math.random()<dt*36)particles(m,p.x,p.y,2)
   }else if(p.rest>0){p.vx*=.925;p.vy*=.925}
+  else if(p.stun>0){p.vx*=.95;p.vy*=.95}
   else if(p.tackle>.074){p.vx=p.fx*165;p.vy=p.fy*165}
   else if(!p.i)keeper(m,p,dt);
   else if(isUser(m,p))control(m,p,dt);
@@ -1012,11 +1047,11 @@ function simulatePlayers(m,dt){
  for(let i=0;i<m.players.length;i++){
   const p=m.players[i];
   for(let j=0;j<i;j++){
-   const q=m.players[j],d=dist(p,q)||.01,min=p.slide||q.slide?22:36;
+   const q=m.players[j],d=dist(p,q)||.01,min=p.skill>0||q.skill>0?14:p.slide||q.slide?22:36;
    if(d>=min)continue;
    const nx=(p.x-q.x)/d,ny=(p.y-q.y)/d;
    const impact=Math.max(0,(q.vx-p.vx)*nx+(q.vy-p.vy)*ny);
-   if(impact>72){
+   if(impact>72&&min>14){
     const impulse=impact*.49;
     p.vx+=nx*impulse;p.vy+=ny*impulse;q.vx-=nx*impulse;q.vy-=ny*impulse;
     p.bodyV+=nx*impact*.008;q.bodyV-=nx*impact*.008;
@@ -1035,7 +1070,15 @@ function challenge(m){
  const b=m.b,p=b.owner;
  if(!p||!p.i||m.protect>0)return;
  for(const q of others(m,p)){
-  if(q.rest>0)continue;
+  if(q.rest>0||(q.stun>0&&!q.slide))continue;
+  if(p.skill>0&&q.i&&(!q.slide||p.move==='flick')){
+   // The tackle misses, and the defender ends up on the grass.
+   if((q.tackle>0||q.slide>0)&&dist(q,p)<66){
+    q.tackle=q.slide=0;q.rest=.55;q.cool=Math.max(q.cool,.9);q.bodyV-=q.fx*6;p.boost=.6;
+    banner(m,'SKILLED!',p.t&&!m.duel?'#ff687a':'#8dffb0',.7);particles(m,q.x,q.y,8);jolt(m,1.6)
+   }
+   continue
+  }
   const slide=q.slide>0,range=(slide?63:q.tackle>0?49:!q.i?31:0)*q.steal;
   if(!range)continue;
   const target=dist(q,b)<dist(q,p)?b:p;
@@ -1123,7 +1166,8 @@ function stepBall(m,dt){
  challenge(m);
  if(b.owner){
   const p=b.owner,k=!p.i,sp=length(p.vx,p.vy);
-  const r=k?8:22+(1+Math.sin(p.phase*2))*Math.min(sp*.022,7);
+  const hop=p.skill>0&&p.move==='flick'?Math.sin(Math.PI*(1-p.skill/MOVES.flick.time)):0;
+  const r=(k?8:22+(1+Math.sin(p.phase*2))*Math.min(sp*.022,7))+hop*26;
   const ax=k?dir(p.t):p.fx,ay=k?0:p.fy;
   const x=clamp(p.x+ax*r+Math.abs(ay)*11*dir(p.t),3,W-3),y=clamp(p.y+ay*r,3,H-3);
   // Foot touches act like a damped spring. The ball keeps its velocity between strides.
@@ -1131,7 +1175,7 @@ function stepBall(m,dt){
   b.vx+=((x-b.x)*strength*strength+(p.vx-b.vx)*strength*1.48)*dt;
   b.vy+=((y-b.y)*strength*strength+(p.vy-b.vy)*strength*1.48)*dt;
   b.x=clamp(b.x+b.vx*dt,2,W-2);b.y=clamp(b.y+b.vy*dt,2,H-2);
-  b.z=k?24:Math.abs(Math.sin(p.phase))*Math.min(sp*.016,4.1);
+  b.z=k?24:Math.abs(Math.sin(p.phase))*Math.min(sp*.016,4.1)+hop*66;
   b.spin+=dt*(p.vx*.07+p.vy*.032);
   return
  }
@@ -1480,6 +1524,9 @@ function drawPlayer(m,p){
  polygon(c,'#fff',[8,-2,1,.5,2,2.7,5.5,2.4,7.3,.6]);
  }
  c.restore();
+ if(p.stun>0||(p.rest>.2&&p.cool>.5&&!p.slide&&m.mode==='play')){
+  for(let i=0;i<3;i++){const a=m.elapsed*7+i*TAU/3;oval(c,x+Math.cos(a)*17,y-(slide?42:82)+Math.sin(a)*5,3.4,3.4,ink);oval(c,x+Math.cos(a)*17,y-(slide?42:82)+Math.sin(a)*5,2.4,2.4,'#ffe138')}
+ }
  if(marked){
   c.save();c.translate(x,y-(slide?60:100)+Math.sin(m.elapsed*5)*1.9-lift);
   c.shadowColor=local()&&p.t?'#18c8ff':'#ffdc18';c.shadowBlur=8;
@@ -1848,6 +1895,7 @@ function padLabels(m){
  set('padShoot',pen?pen.turn?'Dive':'Shoot':own?'Shoot':'Tackle',false);
  set('padPass',b.owner===m.active?'Pass':'Switch',!!pen);
  set('padLob',own?'Cross':'Slide',!!pen);
+ set('padSkill','Skill',!!pen||b.owner!==m.active);
  set('padThrough',own?'Through':'Press',!!pen)
 }
 function touchControls(){

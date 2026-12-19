@@ -3,7 +3,7 @@
 // The host runs the whole match. The guest sends inputs, gets about 30 snapshots a second,
 // and sees the pitch mirrored, so both players attack to the right.
 function StickmanVersus(h){
-const {$}=h,{W}=h.size,VERSION=1,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const {$}=h,{W}=h.size,VERSION=2,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',HASH='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
 const dialog=$('versus'),body=$('versusBody');
 let peer=null,conn=null,role=null,code='',view='menu',note='',session=0;
@@ -24,7 +24,7 @@ function draw(){
  body.innerHTML=error+({
   menu:()=>teamPicker()+'<button class="primary" data-v="host"><span>Create game</span></button><p class="vSmall">Get a link to send to a friend. Play on any two phones or computers.</p>'+
    '<form class="vJoin"><input id="vCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Game code" value="'+esc(code)+'"><button class="secondary" type="submit">Join game</button></form>'+
-   '<div class="vLocal"><button class="secondary" data-v="local">Play on one keyboard</button><div class="vKeys"><div><b>Player 1</b><kbd>WASD</kbd> move<br><kbd>F</kbd> shoot <kbd>G</kbd> pass<br><kbd>R</kbd> through <kbd>T</kbd> cross<br><kbd>Left Shift</kbd> sprint</div><div><b>Player 2</b><kbd>Arrows</kbd> move<br><kbd>L</kbd> shoot <kbd>K</kbd> pass<br><kbd>O</kbd> through <kbd>I</kbd> cross<br><kbd>J</kbd> sprint</div></div></div>',
+   '<div class="vLocal"><button class="secondary" data-v="local">Play on one keyboard</button><div class="vKeys"><div><b>Player 1</b><kbd>WASD</kbd> move<br><kbd>F</kbd> shoot <kbd>G</kbd> pass<br><kbd>R</kbd> through <kbd>T</kbd> cross<br><kbd>E</kbd> skill <kbd>Left Shift</kbd> sprint</div><div><b>Player 2</b><kbd>Arrows</kbd> move<br><kbd>L</kbd> shoot <kbd>K</kbd> pass<br><kbd>O</kbd> through <kbd>I</kbd> cross<br><kbd>U</kbd> skill <kbd>J</kbd> sprint</div></div></div>',
   join:()=>'<p class="vSmall">A friend invited you to a 1v1.</p>'+teamPicker()+'<div class="vCode">'+esc(code)+'</div><button class="primary" data-v="join"><span>Join game</span></button>',
   host:()=>'<p class="vSmall">Send this link, or tell them the code.</p><div class="vCode">'+esc(code)+'</div><button class="primary" data-v="share"><span>'+(navigator.share?'Share link':'Copy link')+'</span></button><input class="vLink" readonly aria-label="Invite link" value="'+esc(link())+'"><p class="vWait">Waiting for your friend. Keep this page open.</p>',
   wait:()=>'<p class="vWait">Hang on a second.</p>'
@@ -161,7 +161,7 @@ function rematch(){
 }
 
 /* ---------- host: share the match ---------- */
-const FIELDS=['x','y','vx','vy','fx','fy','phase','stamina','slide','rest','kick','tackle','dive','diveDir','heading','strike','sway','twist','bodyV','bodyW'];
+const FIELDS=['x','y','vx','vy','fx','fy','phase','stamina','slide','rest','kick','tackle','dive','diveDir','heading','strike','sway','twist','bodyV','bodyW','stun','cool'];
 const MIRROR=['vx','fx','sway','bodyV'].map(f=>FIELDS.indexOf(f));
 const BALL=['x','y','z','vx','vy','vz','spin','age'];
 const short=n=>Math.round(n*1000)/1000,tens=n=>Math.round(n*10)/10;
