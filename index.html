@@ -145,9 +145,9 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 @media(max-height:630px){#help{font-size:.9rem}}
 @media(max-width:500px){#teams button{gap:.46em;padding:.85em .54em}}
 </style>
-<link rel="stylesheet" href="career.css?v=7">
-<link rel="stylesheet" href="touch.css?v=7">
-<link rel="stylesheet" href="versus.css?v=7">
+<link rel="stylesheet" href="career.css?v=8">
+<link rel="stylesheet" href="touch.css?v=8">
+<link rel="stylesheet" href="versus.css?v=8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -197,6 +197,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div id="stickZone"><div id="stick"><i></i></div></div>
 <div id="pads">
 <button data-key="KeyE" id="padSkill">Skill</button><button data-key="KeyI" id="padThrough">Through</button><button data-key="KeyL" id="padLob">Cross</button>
+<button data-key="KeyU" id="padFinesse">Finesse</button><button data-key="KeyY" id="padPower">Power</button>
 <button data-key="KeyM" id="padPass">Pass</button><button data-key="KeyJ" id="padShoot">Shoot</button>
 </div>
 </div>
@@ -222,6 +223,8 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <ul class="touchHelp">
 <li><b>Left thumb</b> Drag to move and aim. Drag further to sprint.</li>
 <li><b>Shoot</b> Hold, then let go in the green zone.</li>
+<li><b>Finesse</b> Slower, but curls around defenders into the corner. Best from the edge of the box.</li>
+<li><b>Power</b> Very fast and hard for the keeper to hold, but less accurate and slower to charge. Best when you have space.</li>
 <li><b>Pass, Through, Cross</b> Go to the teammate you aim at.</li>
 <li><b>Skill</b> Beat a defender. Drag towards goal to flick the ball over them, up or down to sidestep, back to spin. With no direction you do a stepover.</li>
 <li><b>Defending</b> Hold Tackle to close in, tap Slide to lunge, tap Switch to change player.</li>
@@ -235,6 +238,8 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div><kbd>WASD</kbd> / <kbd>↑←↓→</kbd></div><div>Move &amp; aim</div><div>Move</div>
 <div><kbd>M</kbd> / <kbd>Space</kbd></div><div>Pass</div><div>Switch player</div>
 <div><kbd>J</kbd> / <kbd>F</kbd></div><div>Shoot / head</div><div>Tackle / jockey</div>
+<div><kbd>U</kbd> / <kbd>R</kbd></div><div>Finesse shot</div><div>–</div>
+<div><kbd>Y</kbd> / <kbd>T</kbd></div><div>Power shot</div><div>–</div>
 <div><kbd>L</kbd> / <kbd>K</kbd></div><div>Chip / cross</div><div>Slide tackle</div>
 <div><kbd>I</kbd></div><div>Through ball</div><div>Press</div>
 <div><kbd>E</kbd> / <kbd>Q</kbd></div><div>Skill move</div><div>Switch player</div>
@@ -242,7 +247,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div><kbd>Esc</kbd> · <kbd>H</kbd></div><div>Pause · Sound</div><div>Pause · Sound</div>
 </div>
 <p class="keyHelp"><strong>Skill moves</strong> &nbsp;Press E while holding a direction: towards goal flicks the ball over a defender, up or down sidesteps, back spins away. With no direction you do a stepover. Each move uses some stamina.</p>
-<p class="keyHelp">Release J in the green zone for a power shot. Tap J as a cross arrives for a header or volley.</p>
+<p class="keyHelp"><strong>Shooting</strong> &nbsp;Hold a shot key and release it in the green zone. Finesse curls around defenders into the corner but is slower. Power is very fast and hard to hold, but less accurate and slower to charge. Tap J as a cross arrives for a header or volley.</p>
 <p class="keyHelp"><strong>Fouls</strong> &nbsp;Sliding in from behind gives away a free kick, or a penalty in the box. Near goal, press up or down to move the target, then hold and release J. A soft shot hits the wall.</p>
 <p class="keyHelp"><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive. Against a friend, just hold a direction: you dive when they kick.</p>
 <button class="secondary close">Got it</button>
@@ -261,8 +266,8 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <button class="primary" id="rematch"><span>Rematch</span><svg viewBox="0 0 38 28"><use href="#chev"/></svg></button>
 <button class="secondary menu">Main Menu</button>
 </dialog>
-<script src="career.js?v=7"></script>
-<script src="versus.js?v=7"></script>
+<script src="career.js?v=8"></script>
+<script src="versus.js?v=8"></script>
 <script>
 'use strict';
 (()=>{
@@ -382,9 +387,9 @@ function toggleAudio(){
 }
 function controls(){
  setupMenu();
- const actions={Space:0,KeyM:0,KeyL:1,KeyK:1,KeyF:2,KeyJ:2,KeyI:3,KeyQ:4,KeyE:4};
+ const actions={Space:0,KeyM:0,KeyL:1,KeyK:1,KeyF:2,KeyJ:2,KeyI:3,KeyQ:4,KeyE:4,KeyU:5,KeyR:5,KeyY:6,KeyT:6};
  // Same keyboard: [player, action]. Left hand side is player 1, right hand side is player 2.
- const duo={KeyG:[0,0],KeyT:[0,1],KeyF:[0,2],KeyR:[0,3],KeyE:[0,4],KeyK:[1,0],KeyI:[1,1],KeyL:[1,2],KeyO:[1,3],KeyU:[1,4]};
+ const duo={KeyG:[0,0],KeyT:[0,1],KeyF:[0,2],KeyR:[0,3],KeyE:[0,4],KeyC:[0,5],KeyV:[0,6],Comma:[1,5],Period:[1,6],KeyK:[1,0],KeyI:[1,1],KeyL:[1,2],KeyO:[1,3],KeyU:[1,4]};
  const localKeys=['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftRight','KeyJ'];
  const playKeys=['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowDown','ArrowUp','ShiftLeft','ShiftRight','KeyO','KeyP',...Object.keys(actions)];
  $('play').onclick=()=>start();
@@ -430,9 +435,10 @@ function controls(){
  document.addEventListener('keyup',e=>{
   held.delete(e.code);
   if(!match||paused)return;
-  if(local()){if(duo[e.code]?.[1]===2){if(match.pen)penButton(match,false,duo[e.code][0]);else releaseShot(match,duo[e.code][0])}return}
+  if(local()){const [t,a]=duo[e.code]||[];if(match.pen){if(a===2)penButton(match,false,t)}else if(isShot(a))releaseShot(match,t,a);return}
   if(match.pen){if([0,2].includes(actions[e.code]))penButton(match,false);return}
-  if(actions[e.code]===2&&!down('KeyF','KeyJ')){if(versus?.kind==='guest')duel.act(-1);else releaseShot(match)}
+  const a=actions[e.code];
+  if(isShot(a)&&!Object.keys(actions).some(k=>actions[k]===a&&held.has(k))){if(versus?.kind==='guest')duel.act(-a);else releaseShot(match,0,a)}
  });
  window.addEventListener('blur',()=>{releaseKeys();if(!online())pauseGame()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
@@ -589,6 +595,7 @@ function sound(type){
  switch(type){
   case 'select':tone(535,755,.12,.1);break;
   case 'kick':tone(166,51,.54,.19);noise(920,1.2,.4,.12);noise(3400,.7,.095,.08);break;
+  case 'finesse':tone(240,96,.34,.17);noise(1500,1.1,.3,.16);noise(2600,.8,.12,.34,.03,.06);break;
   case 'power':tone(186,39,.76,.42);tone(83,34,.45,.36);noise(930,.9,.49,.21);noise(220,.6,.36,.48);break;
   case 'post':for(const [i,f] of [657,994,1692,2630,3781].entries())tone(f,f*.991,.27/(i+1),.9-i*.11);noise(2410,1,.3,.13);break;
   case 'slide':noise(1140,.46,.26,.5,.01,.023);break;
@@ -667,7 +674,7 @@ function select(m,p){
  const c=m.c[p.t];if(p!==c.active){c.active=p;c.auto=.55;c.charge=null}
 }
 function give(m,p,protect=.18){
- const b=m.b;b.curl=0;
+ const b=m.b;b.curl=b.style=0;
  b.owner=p;b.target=null;b.last=p;b.kind='';b.age=0;b.vx=b.vy=b.vz=b.z=0;b.tail.length=0;
  if(m.pos!==p.t)m.prevPass=null;
  m.pos=p.t;m.protect=protect;m.charge=null;p.grab=p.i===0?.62:0;p.think=p.t?m.cfg.delay:0;p.hold=0;
@@ -745,43 +752,48 @@ function tackle(m,p,slide){
   if(isUser(m,p))jolt(m,1)
  }
 }
+// Shot buttons. A finesse shot curls into the corner. A power shot is faster but less accurate.
+const SHOOT=2,FINESSE=5,POWER=6,isShot=key=>key===SHOOT||key===FINESSE||key===POWER;
+const chargeUp=(charge,dt)=>{charge.value=Math.min(1,charge.value+dt*(charge.key===POWER?.84:1.03))};
 function command(m,key,t=0){
  if(m.mode!=='play')return;
  const c=m.c[t],p=c.active,b=m.b;
  if(m.fk){
   // Nobody can tackle or use skills while a free kick is waiting, and a penalty must be a shot.
   if(m.fk.t!==t){if(key===0||key===4)switchPlayer(m,t);return}
-  if(key===4||(m.fk.pen&&key!==2))return
+  if(key===4||(m.fk.pen&&key!==SHOOT))return
  }
  if(key===4){
   if(b.owner===p)skillMove(m,p);else switchPlayer(m,t);
   return
  }
  if(b.owner===p){
-  if(key===2){if(!c.charge)c.charge={p,value:0}}
+  if(isShot(key)){if(!c.charge)c.charge={p,value:0,key}}
   else pass(m,p,key===1,null,key===3)
  }else if(!b.owner&&b.last?.t===t&&b.target){
-  if(key===2){c.firstTime=.62;p.heading=b.z>26?.42:0}
+  if(isShot(key)){c.firstTime=.62;p.heading=b.z>26?.42:0}
   if(key===0)switchPlayer(m,t)
  }else if(!b.owner||b.owner.t!==t){
   if(key===0)switchPlayer(m,t);
-  else tackle(m,p,key===1)
+  else if(key<FINESSE)tackle(m,p,key===1)
  }
 }
-function releaseShot(m,t=0){
- const c=m.c[t];if(!c.charge)return;
- const {p,value}=c.charge;c.charge=null;
- if(m.mode==='play'&&m.b.owner===p)shoot(m,p,value)
+function releaseShot(m,t=0,button=0){
+ const c=m.c[t];if(!c.charge||(button&&button!==c.charge.key))return;
+ const {p,value,key}=c.charge;c.charge=null;
+ if(m.mode==='play'&&m.b.owner===p)shoot(m,p,value,0,key)
 }
-function kick(m,p,dx,dy,speed,z,kind,target=null){
+function kick(m,p,dx,dy,speed,z,kind,target=null,style=0){
  const d=length(dx,dy)||1,ax=dx/d,ay=dy/d,b=m.b;
  p.skill=0;p.move='';p.fx=ax;p.fy=ay;p.kick=.29;p.grab=0;p.bodyV-=ax*(kind==='shot'?4.3:2.4);p.bodyW+=ay*2;
  m.firstTime=0;
  Object.assign(b,{owner:null,last:p,x:p.x+ax*23,y:p.y+ay*23,z:p.i===0?19:1,
-  vx:ax*speed,vy:ay*speed,vz:z,kind,age:0,target,post:0,curl:0});m.fk=null;
- b.tail.length=0;m.charge=null;m.protect=0;
+  vx:ax*speed,vy:ay*speed,vz:z,kind,age:0,target,post:0,curl:0,style:0});m.fk=null;
+ b.tail.length=0;m.charge=null;m.protect=0;b.style=style;
  if(target)select(m,target);
- if(kind==='shot'&&speed>815){sound('power');jolt(m,4.1);particles(m,b.x,b.y,6,'grass')}
+ if(style===FINESSE)sound('finesse');
+ else if(style===POWER){sound('power');jolt(m,6);particles(m,b.x,b.y,14,'grass')}
+ else if(kind==='shot'&&speed>815){sound('power');jolt(m,4.1);particles(m,b.x,b.y,6,'grass')}
  else sound('kick')
 }
 function lane(m,p,q){
@@ -818,24 +830,37 @@ function pass(m,p,lob=false,choice=null,through=false){
  }else kick(m,p,dx,dy,clamp(408+l*.63,480,1010),p.i===0?82:32,'pass',q);
  q.run=through||lob?1.65:1.15;q.rx=p.x+dx;q.ry=p.y+dy
 }
-function shoot(m,p,power,height=0){
- if(m.fk?.shot){placeKick(m,p,power);return}
+function shoot(m,p,power,height=0,style=SHOOT){
+ if(m.fk?.shot){placeKick(m,p,power,style);return}
+ const finesse=style===FINESSE,blast=style===POWER;
  const t=p.t,dx=at(t,W)-p.x,far=Math.abs(dx),keeper=others(m,p)[0];
  const user=human(m,t),move=movement(t),s=keeper.y>Y+4?-1:keeper.y<Y-4?1:(p.y>Y?-1:1);
  let offset,over=power>.91;
  if(!user){
-  offset=s*rand(56,92)+rand(-m.cfg.aim,m.cfg.aim)*p.finish;
+  offset=s*(finesse?rand(76,92):rand(56,92))+rand(-m.cfg.aim,m.cfg.aim)*p.finish*(finesse?.6:blast?1.4:1);
   if(Math.random()<.22)offset*=-1
- }else offset=(move.y?Math.sign(move.y)*90:s*mix(45,94,power))+rand(-5,5)*p.finish;
+ }else if(finesse)offset=(move.y?Math.sign(move.y):s)*88+rand(-6,6)*p.finish;
+ else if(blast)offset=(move.y?Math.sign(move.y)*80:s*mix(45,80,power))+rand(-34,34)*p.finish;
+ else offset=(move.y?Math.sign(move.y)*90:s*mix(45,94,power))+rand(-5,5)*p.finish;
  keeper.reaction=((user?m.cfg.react:.163)+rand(-.042,.042))/keeper.keep;m.shooter=p;
  const hitBar=over&&far>150&&Math.random()<.48;
  if(over&&!hitBar)offset=Math.sign(offset||1)*rand(132,210);
- const dy=Y+offset-p.y,travel=length(dx,dy),speed=((user?555:520)+power*585)*p.power;
+ const dy=Y+offset-p.y,travel=length(dx,dy),speed=(finesse?480+power*340:blast?790+power*610:(user?555:520)+power*585)*p.power;
  const flight=clamp((travel-23)/speed,0,2.4),airT=-Math.log(1-.185*flight)/.185;
  let vz=clamp(.5*G*airT+((power-.44)*67)/Math.max(.24,airT),42,264);
  if(!hitBar&&airT>.76)vz=145+power*54;
  if(hitBar)vz=G*airT*.5+(BAR-1)/airT;
- m.sides[t].shots++;kick(m,p,dx,dy,speed,vz,'shot');
+ m.sides[t].shots++;kick(m,p,dx,dy,speed,vz,'shot',null,style);
+ if(finesse){
+  // Start wide of the target and curl back in. Longer shots bend more.
+  const bend=Math.sign(offset)*8*clamp(travel*.13,12,58)/Math.max(.2,airT)**2;
+  m.b.vy+=bend*airT*.5;m.b.curl=-bend;
+ }
+ if(finesse||blast){
+  // Both are hard to read, so the dive starts late. A curling shot from far out gives more time to see it.
+  const read=(blast?rand(.14,.26):rand(-.05,.09)+travel*.0005)+(.205-(user?m.cfg.react:.205))*.5;
+  keeper.diveCD=Math.max(keeper.diveCD,airT-Math.max(.02,read)*keeper.keep)
+ }
  if(height>0){
   m.b.z=height;m.b.vz=clamp(.5*G*airT+(19-height)/Math.max(.13,airT),-260,212);
   if(height>32){p.heading=.41;p.kick=0;p.bodyV+=dir(t)*5.5}
@@ -928,16 +953,16 @@ function stepFreeKick(m,dt){
  // Long enough to aim, short enough that nobody can stall.
  if(m.fk===f&&f.age>10){m.charge=null;if(f.shot)shoot(m,p,.55);else pass(m,p)}
 }
-function placeKick(m,p,power){
+function placeKick(m,p,power,style=SHOOT){
  const f=m.fk,t=p.t,b=m.b,user=human(m,t),keeper=others(m,p)[0],over=power>.91;
  const aim=user?f.aim:(Math.random()<.5?-1:1)*rand(.35,1);
- const y=Y+aim*100+(user?rand(-13,13):rand(-m.cfg.aim,m.cfg.aim))*p.finish;
- const dx=at(t,W)-b.x,dy=y-b.y,d=length(dx,dy),speed=(590+power*330)*p.power;
- const T=-Math.log(1-.185*Math.min(d/speed,2.4))/.185,bend=f.pen?0:Math.sign(aim||1)*900;
+ const blast=style===POWER,finesse=style===FINESSE,y=Y+aim*100+(user?rand(-13,13)*(blast?2:finesse?.6:1):rand(-m.cfg.aim,m.cfg.aim))*p.finish;
+ const dx=at(t,W)-b.x,dy=y-b.y,d=length(dx,dy),speed=(590+power*330)*p.power*(blast?1.2:finesse?.92:1);
+ const T=-Math.log(1-.185*Math.min(d/speed,2.4))/.185,bend=f.pen?0:Math.sign(aim||1)*(blast?300:finesse?1150:900);
  const z=over?rand(88,125):mix(13,57,clamp((power-.25)/.66,0,1));
  const vz=power<.25?40:(z+.5*G*T*T)/T;
  keeper.reaction=((user?m.cfg.react:.163)+rand(-.042,.042))/keeper.keep;m.shooter=p;m.sides[t].shots++;
- const from={x:b.x,y:b.y};kick(m,p,dx,dy,speed,vz,'shot');Object.assign(b,from);
+ const from={x:b.x,y:b.y};kick(m,p,dx,dy,speed,vz,'shot',null,style);Object.assign(b,from);
  // The wall blocks the keeper's view, so the save starts late.
  if(!f.pen)keeper.diveCD=Math.max(0,T-rand(...[[.05,.17],[.08,.21],[.08,.23]][m.duel?1:difficulty])*keeper.keep);
  // Start wide and curl back towards the target.
@@ -988,7 +1013,7 @@ function control(m,p,dt){
  if(sprint){p.stamina=Math.max(0,p.stamina-dt*.225*p.drain);if(p.stamina===0)p.winded=true}
  else p.stamina=Math.min(1,p.stamina+dt*((dx||dy)?.125:.205));
  if(p.stamina>.28)p.winded=false;
- const speed=(sprint?316:jockey?164:225)*(c.charge?.77:1)*(p.boost>0&&b.owner===p?1.2:1)*p.pace;
+ const speed=(sprint?316:jockey?164:225)*(c.charge?c.charge.key===POWER?.62:.77:1)*(p.boost>0&&b.owner===p?1.2:1)*p.pace;
  if(!b.owner&&b.age>1.23&&dist(b,p)<173&&!dx&&!dy){run(p,b.x,b.y,211,dt,15);return}
  if(jockey&&dist(p,b)<64&&theirs&&p.cool<=0)tackle(m,p,false);
  else if(!b.owner&&b.target===p&&p.run>0&&c.manual<=0){
@@ -1044,7 +1069,8 @@ function carrier(m,p,dt){
  const shootLane=lane(m,p,{x:54,y:Y});
  if(p.think<=0){
   if((can&&(shootLane>32||goalDist<255||danger<65))||(goalDist<236&&Math.abs(p.y-Y)<294)){
-   shoot(m,p,rand(.49,.85));return
+   const roll=Math.random(),style=goalDist>300&&danger>90&&roll<.11?POWER:goalDist>170&&roll>.9?FINESSE:SHOOT;
+   shoot(m,p,rand(.49,.85),0,style);return
   }
   const team=m.teams[1].slice(1).filter(q=>q!==p&&q.rest<=0&&dist(q,p)>95);
   const quality=q=>{
@@ -1249,7 +1275,12 @@ function collect(m){
    if(b.z>(diving?64:52)||length((b.x-p.x)/25,(b.y-p.y-pad)/ry)>1)continue;
    if(b.kind==='shot'&&b.last.t!==p.t){
     sound('save');banner(m,'SAVE!',p.t&&!m.duel?'#ff687a':'#71dcff',.94);
-    m.sides[p.t].saves++;particles(m,p.x,p.y,6,'grass')
+    m.sides[p.t].saves++;particles(m,p.x,p.y,6,'grass');
+    // Too hot to hold: the keeper beats a power shot away, and the ball is loose.
+    if(b.style===POWER){
+     Object.assign(b,{vx:dir(p.t)*rand(170,290),vy:(Math.sign(b.y-p.y)||1)*rand(120,300),vz:rand(90,170),kind:'rebound',age:0,last:p,target:null,curl:0,style:0});
+     jolt(m,4);return
+    }
    }
   }else{
    const aerial=b.kind==='lob'&&b.vz<0&&b.z>27&&b.z<79&&dist(b,p)<47;
@@ -1281,7 +1312,7 @@ function fly(b,dt){
   if(b.vz){b.vx*=.92;b.vy*=.92}
  }
  b.spin+=dt*(b.vx*.061+b.vy*.033);
- if(speed>775&&b.kind==='shot'){
+ if((speed>775||b.style===FINESSE)&&b.kind==='shot'){
   b.tail.unshift({x:b.x,y:b.y,z:b.z});if(b.tail.length>13)b.tail.pop()
  }else if(b.tail.length)b.tail.pop()
 }
@@ -1326,7 +1357,7 @@ function effects(m,dt){
 function chargeShots(m,dt){
  m.c.forEach((c,t)=>{
   if(!c.charge)return;
-  c.charge.value=Math.min(1,c.charge.value+dt*1.03);
+  chargeUp(c.charge,dt);
   if(c.charge.value>=1)releaseShot(m,t)
  })
 }
@@ -1349,7 +1380,7 @@ function simulate(m,dt){
   if(m.restart.foul)lineUp(m,dt);else if(m.phase>.88)restart(m);
   return
  }
- if(m.freeze>0){m.freeze-=dt;for(const c of m.c)if(c.charge)c.charge.value=Math.min(1,c.charge.value+dt*1.03);return}
+ if(m.freeze>0){m.freeze-=dt;for(const c of m.c)if(c.charge)chargeUp(c.charge,dt);return}
  if(m.fk){stepFreeKick(m,dt);return}
  m.time=Math.max(0,m.time-dt);m.protect-=dt;
  for(const c of m.c){c.auto-=dt;c.manual-=dt;if(c.firstTime>0)c.firstTime-=dt}
@@ -1672,7 +1703,10 @@ function chargeMeter(charge){
  rounded(c,-36,-1,72,7,2.5,'#415573');
  rounded(c,2,-1,27,7,1,'#34b789');rounded(c,29,-1,7,7,1,'#cc253c');
  rounded(c,-36,-1,frac*72,7,2,frac>.91?'#ff3145':frac>.53?'#5bff93':'#ffdb27');
- line(c,-36+frac*72,-3,-36+frac*72,8,2,'white');c.restore()
+ line(c,-36+frac*72,-3,-36+frac*72,8,2,'white');
+ const name={[FINESSE]:'FINESSE',[POWER]:'POWER'}[charge.key];
+ if(name){c.font='900 11px Arial';c.textAlign='center';c.lineWidth=3.5;c.strokeStyle='#04102d';c.lineJoin='round';c.strokeText(name,0,21);c.fillStyle=charge.key===POWER?'#ff9a3d':'#7be8ff';c.fillText(name,0,21)}
+ c.restore()
 }
 // Pentagons on a truncated icosahedron. Rotate the panel vertices before projection.
 const panels=(()=>{
@@ -1696,7 +1730,7 @@ function drawBall(b){
  c.save();c.lineCap='round';
  for(let j=1;j<b.tail.length;j++){
   const a=b.tail[j],v=b.tail[j-1];
-  line(c,a.x,a.y*PROJ-a.z-R,v.x,v.y*PROJ-v.z-R,16-j,'rgba(255,251,180,'+(.62-j*.049)+')')
+  line(c,a.x,a.y*PROJ-a.z-R,v.x,v.y*PROJ-v.z-R,16-j,'rgba('+(b.style===POWER?'255,128,40,':b.style===FINESSE?'110,226,255,':'255,251,180,')+(.62-j*.049)+')')
  }
  c.translate(x,y);c.scale(1+b.z*.0016,1+b.z*.0016);
  oval(c,0,0,R+1.45,R+1.45,'#07152a');oval(c,0,0,R,R,'#fff');
@@ -2069,6 +2103,8 @@ function padLabels(m){
  set('padPass',b.owner===m.active?'Pass':'Switch',!!pen||!!m.fk?.pen);
  set('padLob',own?'Cross':'Slide',!!pen||!!m.fk?.shot);
  set('padSkill','Skill',!!pen||!!m.fk||b.owner!==m.active);
+ const aimed=b.owner!==m.active||!!pen||!!m.fk?.pen;
+ set('padFinesse','Finesse',aimed);set('padPower','Power',aimed);
  set('padThrough',own?'Through':'Press',!!pen||!!m.fk?.shot)
 }
 function touchControls(){

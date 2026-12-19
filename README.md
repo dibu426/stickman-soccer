@@ -12,7 +12,7 @@ Arcade 7v7 stickman soccer that runs in the browser. No install and no build ste
 
 ## 1v1
 
-Pick **1v1**, choose a match or a penalty shootout, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, E, F, G, R, T and Left Shift, player 2 uses the arrow keys, L, K, O, I, U and J.
+Pick **1v1**, choose a match or a penalty shootout, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, C, E, F, G, R, T, V and Left Shift, player 2 uses the arrow keys, L, K, O, I, U, J, comma and full stop.
 
 Online games connect the two browsers directly with [PeerJS](https://peerjs.com) when the networks allow it. Otherwise the match runs through a free public message relay (HiveMQ, or EMQX as a backup), with a little more delay. Only game data is sent: teams, moves and the match state.
 
@@ -36,11 +36,22 @@ On a phone or tablet, use the on-screen joystick and buttons: drag further to sp
 | WASD / arrows | Move and aim | Move |
 | M / Space | Pass | Switch player |
 | J / F | Shoot (hold for power) | Tackle |
+| U / R | Finesse shot | |
+| Y / T | Power shot | |
 | L / K | Chip or cross | Slide tackle |
 | I | Through ball | Press |
 | E / Q | Skill move | Switch player |
 | Shift / O / P | Sprint | Sprint |
 | Esc / H | Pause / sound | Pause / sound |
+
+### Finesse and power shots
+
+Hold the button and release it in the green zone, like a normal shot.
+
+- **Finesse** is slower but accurate. It starts wide, then curls around defenders into the corner.
+- **Power** is the fastest shot, and the keeper cannot hold it, so a save leaves a loose ball. It is less accurate, takes longer to charge and slows you down while charging.
+
+Both also work on free kicks. The computer uses them too.
 
 ### Skill moves
 

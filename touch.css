@@ -19,9 +19,11 @@ dialog{max-height:94dvh;overflow:auto}
 #stick i{position:absolute;inset:27%;border-radius:50%;background:#f4f9ff;border:2px solid #061534;opacity:.9}
 #pads{--b:clamp(4.4rem,19vmin,5.8rem);position:fixed;right:calc(env(safe-area-inset-right) + 1.1rem);bottom:calc(env(safe-area-inset-bottom) + 1.1rem);display:grid;grid-template-columns:var(--b) var(--b);gap:.6rem}
 #pads button{width:var(--b);height:var(--b);border-radius:50%;border:2px solid #ffffff8c;background:#061a3dc4;color:#fff;font-weight:800;font-size:1.02rem;transition:none;transform:none}
-#pads #padSkill{grid-area:1/2;background:#12a866e6;border-color:#b9ffdc}
-#pads #padThrough{grid-area:2/1}#pads #padLob{grid-area:2/2}#pads #padPass{grid-area:3/1}
-#pads #padShoot{grid-area:3/2;background:#ffd224e6;border-color:#fff3a6;color:#061534}
+#pads #padFinesse{grid-area:1/1;background:#0b8fb5e6;border-color:#b5f1ff}
+#pads #padPower{grid-area:1/2;background:#e8641be6;border-color:#ffd2ae}
+#pads #padSkill{grid-area:2/2;background:#12a866e6;border-color:#b9ffdc}
+#pads #padThrough{grid-area:3/1}#pads #padLob{grid-area:3/2}#pads #padPass{grid-area:4/1}
+#pads #padShoot{grid-area:4/2;background:#ffd224e6;border-color:#fff3a6;color:#061534}
 #pads #padPass{background:#0b63e6d9}
 #pads button.on{filter:brightness(1.35);box-shadow:0 0 0 .3rem #ffffff59}
 
@@ -30,6 +32,12 @@ dialog{max-height:94dvh;overflow:auto}
 .cHead,.cTabs,.cBody{padding-left:calc(env(safe-area-inset-left) + 1.7rem)}
 .cBody,.cTabs{padding-right:calc(env(safe-area-inset-right) + 1.7rem)}
 
+/* Sideways there is width to spare but little height: a third column instead of a fourth row. */
+@media (min-aspect-ratio:1/1){
+ #pads{grid-template-columns:repeat(3,var(--b))}
+ #pads #padFinesse{grid-area:3/1}#pads #padPower{grid-area:2/1}#pads #padSkill{grid-area:1/3}
+ #pads #padThrough{grid-area:2/2}#pads #padLob{grid-area:2/3}#pads #padPass{grid-area:3/2}#pads #padShoot{grid-area:3/3}
+}
 @media (max-aspect-ratio:4/5){
  #scoreboard{left:2vw}#tools{right:2vw}
  /* Leave room for the mini map between the thumbs. */
