@@ -3,12 +3,13 @@
 // The host runs the whole match. The guest sends inputs, gets about 30 snapshots a second,
 // and sees the pitch mirrored, so both players attack to the right.
 function StickmanVersus(h){
-const {$}=h,{W}=h.size,VERSION=4,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const {$}=h,{W}=h.size,VERSION=5,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',HASH='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
 const RELAYS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],TOPIC='stickman-soccer-1v1/';
 const dialog=$('versus'),body=$('versusBody');
 let peer=null,conn=null,role=null,code='',view='menu',note='',session=0;
 let air=null,me='',rivalId='',peerTimer=0,joinedAt=0,hereAt=0,hereOn=[],greetAt=0,lostAt=0;
+let game='match',playing='match',penStage='',penTime=0;
 let round=0,lastHeard=0,mineAgain=false,theirsAgain=false,ended=false,teams=[0,1];
 // host
 let sounds=[],lastShare=0,lastAct=0,lastSeq=0;
@@ -20,13 +21,17 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const link=()=>location.origin+location.pathname+'?join='+code;
 const tidy=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
 const teamPicker=()=>'<label class="vTeam">Your team<select id="vTeam">'+h.nations.map((n,i)=>'<option value="'+i+'"'+(i===h.team()?' selected':'')+'>'+n[1]+'</option>').join('')+'</select></label>';
+const gamePicker=()=>'<div class="vGames" role="group" aria-label="Game">'+[['match','Match'],['pens','Penalties']].map(([id,name])=>'<button type="button" data-game="'+id+'" aria-pressed="'+(game===id)+'">'+name+'</button>').join('')+'</div>';
+const keyHelp=()=>game==='pens'?
+ '<div class="vKeys"><div><b>Player 1</b><kbd>WASD</kbd> aim or dive<br><kbd>F</kbd> hold, release to shoot</div><div><b>Player 2</b><kbd>Arrows</kbd> aim or dive<br><kbd>L</kbd> hold, release to shoot</div></div>':
+ '<div class="vKeys"><div><b>Player 1</b><kbd>WASD</kbd> move<br><kbd>F</kbd> shoot <kbd>G</kbd> pass<br><kbd>R</kbd> through <kbd>T</kbd> cross<br><kbd>E</kbd> skill <kbd>Left Shift</kbd> sprint</div><div><b>Player 2</b><kbd>Arrows</kbd> move<br><kbd>L</kbd> shoot <kbd>K</kbd> pass<br><kbd>O</kbd> through <kbd>I</kbd> cross<br><kbd>U</kbd> skill <kbd>J</kbd> sprint</div></div>';
 function draw(){
  const error=note?'<p class="vNote" role="alert">'+esc(note)+'</p>':'';
  $('versusTitle').textContent={menu:'1v1',join:'Join game',host:'Invite a friend',wait:'Connecting'}[view];
  body.innerHTML=error+({
-  menu:()=>teamPicker()+'<button class="primary" data-v="host"><span>Create game</span></button><p class="vSmall">Get a link to send to a friend. Play on any two phones or computers.</p>'+
+  menu:()=>gamePicker()+teamPicker()+'<button class="primary" data-v="host"><span>Create game</span></button><p class="vSmall">Get a link to send to a friend. Play on any two phones or computers.</p>'+
    '<form class="vJoin"><input id="vCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Game code" value="'+esc(code)+'"><button class="secondary" type="submit">Join game</button></form>'+
-   '<div class="vLocal"><button class="secondary" data-v="local">Play on one keyboard</button><div class="vKeys"><div><b>Player 1</b><kbd>WASD</kbd> move<br><kbd>F</kbd> shoot <kbd>G</kbd> pass<br><kbd>R</kbd> through <kbd>T</kbd> cross<br><kbd>E</kbd> skill <kbd>Left Shift</kbd> sprint</div><div><b>Player 2</b><kbd>Arrows</kbd> move<br><kbd>L</kbd> shoot <kbd>K</kbd> pass<br><kbd>O</kbd> through <kbd>I</kbd> cross<br><kbd>U</kbd> skill <kbd>J</kbd> sprint</div></div></div>',
+   '<div class="vLocal"><button class="secondary" data-v="local">Play on one keyboard</button>'+keyHelp()+'</div>',
   join:()=>'<p class="vSmall">A friend invited you to a 1v1.</p>'+teamPicker()+'<div class="vCode">'+esc(code)+'</div><button class="primary" data-v="join"><span>Join game</span></button>',
   host:()=>'<p class="vSmall">Send this link, or tell them the code.</p><div class="vCode">'+esc(code)+'</div><button class="primary" data-v="share"><span>'+(navigator.share?'Share link':'Copy link')+'</span></button><input class="vLink" readonly aria-label="Invite link" value="'+esc(link())+'"><p class="vWait">Waiting for your friend. You can switch apps to send the link, then come back here.</p>',
   wait:()=>'<p class="vWait">Connecting. This can take a few seconds.</p>'
@@ -37,15 +42,17 @@ body.addEventListener('change',e=>{if(e.target.id==='vTeam')h.setTeam(+e.target.
 body.addEventListener('input',e=>{if(e.target.id==='vCode')code=e.target.value=tidy(e.target.value)});
 body.addEventListener('submit',e=>{e.preventDefault();join()});
 body.addEventListener('click',async e=>{
+ const pick=e.target.closest('[data-game]')?.dataset.game;
+ if(pick){game=pick;h.unlockAudio();h.sound('select');draw();return}
  const act=e.target.closest('[data-v]')?.dataset.v;if(!act)return;
  h.unlockAudio();h.sound('select');
  if(act==='host')host();
  else if(act==='join')join();
- else if(act==='local')h.play({kind:'local',teams:[...h.teams()]});
+ else if(act==='local')h.play({kind:'local',game,teams:[...h.teams()]});
  else if(act==='share'){
   const label=body.querySelector('[data-v=share] span');
   try{
-   if(navigator.share)await navigator.share({title:'Stickman Soccer 1v1',text:'1v1 me in Stickman Soccer',url:link()});
+   if(navigator.share)await navigator.share({title:'Stickman Soccer 1v1',text:game==='pens'?'Penalty shootout? 1v1 me in Stickman Soccer':'1v1 me in Stickman Soccer',url:link()});
    else{await navigator.clipboard.writeText(link());label.textContent='Copied!'}
   }catch(error){if(error.name!=='AbortError')body.querySelector('.vLink')?.select()}
  }
@@ -195,10 +202,10 @@ function incoming(d,link){
    if(d.v!==VERSION){link.send({k:'old'});return}
    if(h.match()){
     if(id!==rivalId)link.send({k:'full'});
-    else{conn=link;send({k:'go',teams,r:round})}
+    else{conn=link;send({k:'go',teams,r:round,game:playing})}
     return
    }
-   conn=link;rivalId=id;teams=[h.team(),teamId(d.team)];round=0;begin();send({k:'go',teams,r:round});
+   conn=link;rivalId=id;teams=[h.team(),teamId(d.team)];round=0;playing=game;begin();send({k:'go',teams,r:round,game:playing});
    // The host may still be in another app, sending the invite.
    if(document.hidden)h.pause();
    return
@@ -206,7 +213,7 @@ function incoming(d,link){
   if(d.k==='back'){
    if(!h.match()||String(d.id)!==rivalId){link.send({k:'bye'});return}
    conn=link;found();
-   if(d.r!==round)send({k:'go',teams,r:round});
+   if(d.r!==round)send({k:'go',teams,r:round,game:playing});
    h.pause(true);send({k:'back'});return
   }
  }else if(role==='guest'){
@@ -250,14 +257,14 @@ window.addEventListener('pagehide',()=>send({k:'bye'}));
 
 function begin(){
  round++;mineAgain=theirsAgain=ended=false;sounds=[];buffer=[];clock=0;lastShare=lastSeq=lastAct=0;acts=[];actId=seq=sentAt=0;sentKey='';shownScore='';
- found();h.play({kind:role,teams})
+ penStage='';penTime=0;found();h.play({kind:role,teams,game:playing})
 }
 const teamId=n=>Number.isInteger(n)&&n>=0&&n<h.nations.length?n:1;
 function receive(d){
  switch(d.k){
   case 'go':
    if(role!=='guest'||(h.match()&&d.r===round))return;
-   teams=[teamId(d.teams?.[0]),teamId(d.teams?.[1])];round=Number(d.r)-1||0;begin();break;
+   teams=[teamId(d.teams?.[0]),teamId(d.teams?.[1])];round=Number(d.r)-1||0;playing=d.game==='pens'?'pens':'match';begin();break;
   case 'full':failed('That game already has two players.');break;
   case 'old':failed('You two have different versions. Both refresh the page and try again.');break;
   case 'bye':if(h.match())failed('Your friend left the game.');break;
@@ -272,12 +279,12 @@ function receive(d){
   case 'end':if(role==='guest'&&d.r===round)finish(d);break;
   case 'again':
    if(d.r===round){theirsAgain=true;rematch()}
-   else if(role==='host'&&d.r===round-1)send({k:'go',teams,r:round})
+   else if(role==='host'&&d.r===round-1)send({k:'go',teams,r:round,game:playing})
  }
 }
 function rematch(){
  if(!mineAgain||!theirsAgain||role!=='host')return;
- begin();send({k:'go',teams,r:round})
+ begin();send({k:'go',teams,r:round,game:playing})
 }
 
 /* ---------- host: share the match ---------- */
@@ -288,6 +295,7 @@ const short=n=>Math.round(n*1000)/1000,tens=n=>Math.round(n*10)/10;
 const slim=(n,i)=>i<4?tens(n):short(n);
 function share(m){
  if(!conn?.open)return;
+ if(m.pen){sharePens(m);return}
  const over=m.mode==='over'&&m.phase>1.42;
  if(m.elapsed-lastShare<(conn.slow?.055:.031)&&!over)return;
  lastShare=m.elapsed;
@@ -299,28 +307,49 @@ function share(m){
  sounds=[];
  if(over&&!ended){ended=true;sendEnd()}
 }
-function sendEnd(){const m=h.match();if(m)send({k:'end',r:round,sides:m.sides})}
+// Penalties need little data: the stage, and what each kick did. The aim is never sent.
+function sharePens(m){
+ const s=m.pen,over=m.mode==='over',stage=stageOf(s);
+ if(stage===penStage&&!sounds.length&&m.elapsed-lastShare<.12&&!over)return;
+ penStage=stage;lastShare=m.elapsed;
+ const seen=s.stage==='flight'||s.stage==='result';
+ send({k:'s',r:round,T:short(m.elapsed),P:{turn:s.turn,stage:s.stage,age:short(s.age),score:s.score,history:s.history,saves:s.saves,done:s.done,
+  ...(seen&&{x:tens(s.targetX),y:tens(s.targetY),miss:s.miss,save:s.save,dive:s.dive,height:s.height,flight:short(s.flight)})},snd:sounds});
+ sounds=[];
+ if(over&&!ended){ended=true;sendEnd()}
+}
+const stageOf=s=>s.turn+s.stage+(s.history[0].length+s.history[1].length);
+function sendEnd(){const m=h.match();if(m)send({k:'end',r:round,sides:m.sides,...(m.pen&&{pen:{score:m.pen.score,history:m.pen.history,saves:m.pen.saves}})})}
 const unit=n=>Math.max(-1,Math.min(1,Number(n)||0));
 function input(d){
  const m=h.match();if(!m)return;
- if(d.n>lastSeq){lastSeq=d.n;h.rival.x=-unit(d.x);h.rival.y=unit(d.y);h.rival.sprint=!!d.s;h.rival.jockey=!!d.j}
+ if(d.n>lastSeq){lastSeq=d.n;h.rival.x=-unit(d.x);h.rival.y=unit(d.y);h.rival.sprint=!!d.s;h.rival.jockey=!!d.j;
+  if(m.pen){m.pen.foeX=Math.round(unit(d.ax));m.pen.foeY=Math.round(unit(d.ay))}}
  // Each message repeats the latest button presses, so one arriving late cannot lose a kick.
- if(Array.isArray(d.acts))for(const [id,key] of d.acts){
+ if(Array.isArray(d.acts))for(const [id,key,...shot] of d.acts){
   if(!(id>lastAct))continue;
   lastAct=id;if(h.isPaused())continue;
+  if(m.pen){if(key===-2)h.duelShot(m,1,Math.max(0,unit(shot[0])),Math.round(unit(shot[1])),Math.round(unit(shot[2])));continue}
   if(key===-1)h.release(m,1);else if([0,1,2,3,4].includes(key))h.command(m,key,1)
  }
 }
 
 /* ---------- guest: inputs out, snapshots in ---------- */
 function sendInput(force){
- const k=h.movement(),d={x:short(k.x),y:short(k.y),s:+h.sprinting(0),j:+h.jockeying(0)},key=d.x+','+d.y+','+d.s+','+d.j,t=now();
+ const k=h.movement(),d={x:short(k.x),y:short(k.y),s:+h.sprinting(0),j:+h.jockeying(0)},pen=h.match()?.pen;
+ if(pen){d.ax=pen.aimX;d.ay=pen.aimY}
+ const key=[d.x,d.y,d.s,d.j,d.ax,d.ay].join(),t=now();
  if(!force&&key===sentKey&&t-sentAt<(conn?.slow?150:80))return;
  if(!force&&t-sentAt<(conn?.slow?45:14))return;
  sentKey=key;sentAt=t;send({k:'i',r:round,n:++seq,...d,acts})
 }
-function act(key){acts.push([++actId,key]);if(acts.length>10)acts.shift();sendInput(true)}
+function act(...what){acts.push([++actId,...what]);if(acts.length>10)acts.shift();sendInput(true)}
 function queue(d){
+ if(d.P&&typeof d.P==='object'){
+  if(playing!=='pens'||d.T<penTime)return;
+  penTime=d.T;if(Array.isArray(d.snd))for(const s of d.snd.slice(0,6))h.sound(String(s));
+  buffer=[d];return
+ }
  if(!Array.isArray(d.pl)||d.pl.length!==14||!Array.isArray(d.b))return;
  if(d.T<clock-.5)return;
  let i=buffer.length;while(i&&buffer[i-1].T>d.T)i--;
@@ -333,7 +362,33 @@ function confetti(d){
  for(let i=0;i<118;i++)m.confetti.push({x:i%2?.1:.9,y:.59,vx:(i%2?1:-1)*r(.03,.69),vy:r(-1.31,-.35),spin:r(0,6),s:r(4,10),c:['#ffe138',kit[1],'#fff',kit[3]][i%4]})
 }
 const mix=(a,b,f)=>a+(b-a)*f;
+// The host says which stage the shootout is in. The guest plays each stage out on its own clock.
+const pair=(list,make)=>[make(list?.[1]),make(list?.[0])];
+const penScore=(s,P)=>{
+ s.score=pair(P.score,n=>Number(n)||0);s.saves=pair(P.saves,n=>Number(n)||0);
+ s.history=pair(P.history,l=>Array.isArray(l)?l.slice(0,99).map(Boolean):[])
+};
+function followPens(m,dt){
+ const s=m.pen,P=buffer[0]?.P;
+ m.elapsed+=dt;m.shake*=Math.exp(-dt*14);s.age+=dt;
+ if(P&&stageOf(P)!==penStage){
+  const from=s.stage;penStage=stageOf(P);penScore(s,P);s.turn=P.turn?0:1;
+  if(P.stage==='ready')h.penReady(m);
+  else{
+   s.stage=['run','flight'].includes(P.stage)?P.stage:'result';s.age=0;s.charging=false;
+   if(s.stage!=='run'){
+    const n=v=>Number(v)||0;
+    Object.assign(s,{targetX:n(P.x),targetY:n(P.y),miss:!!P.miss,save:!!P.save,dive:Math.sign(n(P.dive)),height:Math.sign(n(P.height)),flight:Math.max(.2,n(P.flight)),done:!!P.done});
+    if(from!=='flight'||s.stage==='flight')h.jolt(m,2)
+   }
+  }
+  h.scoreboard(m)
+ }
+ if(s.stage==='flight')s.spin+=dt*30;
+ h.stepDuel(m,dt);sendInput()
+}
 function follow(m,dt){
+ if(m.pen){followPens(m,dt);return}
  sendInput();
  if(!buffer.length)return;
  // Play slightly behind the newest snapshot, so uneven arrival does not show as stutter.
@@ -372,11 +427,13 @@ function finish(d){
  const m=h.match();if(!m||ended||!Array.isArray(d.sides))return;
  ended=true;
  [1,0].forEach((from,to)=>{for(const k of ['goals','shots','possession','saves','fouls'])m.sides[to][k]=Number(d.sides[from]?.[k])||0});
+ if(m.pen&&d.pen)penScore(m.pen,d.pen);
  m.time=0;h.scoreboard(m);h.summary(m)
 }
 
 return {
- open(){code='';show('menu')},
+ open(kind='match'){code='';game=kind;show('menu')},
+ penalty(charge,x,y){act(-2,short(charge),x,y)},
  // Opening an invite link goes straight to the join screen.
  invited(){
   const c=tidy(new URLSearchParams(location.search).get('join')||'');if(c.length!==5)return;

@@ -145,9 +145,9 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 @media(max-height:630px){#help{font-size:.9rem}}
 @media(max-width:500px){#teams button{gap:.46em;padding:.85em .54em}}
 </style>
-<link rel="stylesheet" href="career.css?v=6">
-<link rel="stylesheet" href="touch.css?v=6">
-<link rel="stylesheet" href="versus.css?v=6">
+<link rel="stylesheet" href="career.css?v=7">
+<link rel="stylesheet" href="touch.css?v=7">
+<link rel="stylesheet" href="versus.css?v=7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -180,6 +180,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div class="extras">
 <button class="link" id="guide"><svg><use href="#keys"/></svg>Controls</button>
 <button class="link" id="skill" title="Change difficulty" aria-label="Change difficulty"><svg viewBox="0 0 24 24"><path d="M5 19v-5m7 5V9m7 10V4" stroke-width="3.5"/></svg><span id="levelName">Medium</span></button>
+<button class="link" id="penFriend" hidden><svg><use href="#team"/></svg>Play a friend</button>
 </div></div>
 </section>
 </main>
@@ -226,7 +227,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <li><b>Defending</b> Hold Tackle to close in, tap Slide to lunge, tap Switch to change player.</li>
 <li><b>Fouls</b> Sliding in from behind gives away a free kick, or a penalty in the box.</li>
 <li><b>Free kicks</b> Near goal, drag up or down to move the target, then hold and release Shoot.</li>
-<li><b>Penalties</b> Drag to aim, then hold and release Shoot. In goal, drag and tap Dive.</li>
+<li><b>Penalties</b> Drag to aim, then hold and release Shoot. In goal, drag to pick your dive, then tap Dive. Against a friend, you dive by yourself when they kick.</li>
 <li>Turn your phone sideways for a wider view.</li>
 </ul>
 <div class="grid">
@@ -243,7 +244,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <p class="keyHelp"><strong>Skill moves</strong> &nbsp;Press E while holding a direction: towards goal flicks the ball over a defender, up or down sidesteps, back spins away. With no direction you do a stepover. Each move uses some stamina.</p>
 <p class="keyHelp">Release J in the green zone for a power shot. Tap J as a cross arrives for a header or volley.</p>
 <p class="keyHelp"><strong>Fouls</strong> &nbsp;Sliding in from behind gives away a free kick, or a penalty in the box. Near goal, press up or down to move the target, then hold and release J. A soft shot hits the wall.</p>
-<p class="keyHelp"><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive.</p>
+<p class="keyHelp"><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive. Against a friend, just hold a direction: you dive when they kick.</p>
 <button class="secondary close">Got it</button>
 </dialog>
 <dialog id="paused" aria-labelledby="pausedTitle">
@@ -260,8 +261,8 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <button class="primary" id="rematch"><span>Rematch</span><svg viewBox="0 0 38 28"><use href="#chev"/></svg></button>
 <button class="secondary menu">Main Menu</button>
 </dialog>
-<script src="career.js?v=6"></script>
-<script src="versus.js?v=6"></script>
+<script src="career.js?v=7"></script>
+<script src="versus.js?v=7"></script>
 <script>
 'use strict';
 (()=>{
@@ -318,7 +319,7 @@ function start(advance=false){
  if(advance!==true&&mode==='versus'){duel.open();return}
  if(advance!==true)cup=mode==='cup'?newCup():null;
  unlockAudio();inGame(true);match=createMatch();if(fixture)applyFixture(match,fixture);kitSetup(match);
- if(mode==='pens')beginPens(match);else kickoff(match,0);
+ if(versus?versus.game==='pens':mode==='pens')beginPens(match);else kickoff(match,0);
  sizeGame();scoreboard(match);lastFrame=performance.now()
 }
 function playVersus(v){versus=v;cup=null;fixture=null;$('career').hidden=true;Object.assign(rival,{x:0,y:0,sprint:false,jockey:false});start(true)}
@@ -417,7 +418,9 @@ function controls(){
   if(local()){
    if(paused||!(localKeys.includes(k)||k in duo))return;
    e.preventDefault();if(e.repeat||held.has(k))return;
-   held.add(k);if(k in duo)command(match,duo[k][1],duo[k][0]);return
+   held.add(k);
+   if(k in duo){if(!match.pen)command(match,duo[k][1],duo[k][0]);else if(duo[k][1]===2)penButton(match,true,duo[k][0])}
+   return
   }
   if(paused||!playKeys.includes(k))return;
   e.preventDefault();if(e.repeat||held.has(k))return;
@@ -427,8 +430,8 @@ function controls(){
  document.addEventListener('keyup',e=>{
   held.delete(e.code);
   if(!match||paused)return;
+  if(local()){if(duo[e.code]?.[1]===2){if(match.pen)penButton(match,false,duo[e.code][0]);else releaseShot(match,duo[e.code][0])}return}
   if(match.pen){if([0,2].includes(actions[e.code]))penButton(match,false);return}
-  if(local()){if(duo[e.code]?.[1]===2)releaseShot(match,duo[e.code][0]);return}
   if(actions[e.code]===2&&!down('KeyF','KeyJ')){if(versus?.kind==='guest')duel.act(-1);else releaseShot(match)}
  });
  window.addEventListener('blur',()=>{releaseKeys();if(!online())pauseGame()});
@@ -480,6 +483,7 @@ function refreshHome(){
  $('play').querySelector('span').textContent=mode==='pens'?'Play Penalties':mode==='cup'?'Start Cup':mode==='versus'?'Play 1v1':'Play Match';
  $('levelName').textContent=['Easy','Medium','Hard'][difficulty];
  $('vs').textContent=mode==='cup'?'QF':'VS';
+ $('penFriend').hidden=mode!=='pens';
  const own=mode==='career';$('matchup').hidden=own;$('careerCard').hidden=!own;
  if(own){
   $('formatText').textContent='LEAGUE';$('clockText').textContent='10 MATCHES';
@@ -501,6 +505,7 @@ function setupMenu(){
   choice[editing]=id;$('pick').close();refreshHome();sound('select')
  };
  $('skill').onclick=()=>$('level').showModal();
+ $('penFriend').onclick=()=>{duel.open('pens');sound('select')};
  document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{
   mode=el.dataset.mode;if(mode==='career'&&career.level()!==null)setLevel(career.level());refreshHome();unlockAudio();sound('select')
  });
@@ -603,7 +608,9 @@ function sound(type){
 }
 
 // Field coordinates are in pitch units. Height (z) is measured up from the grass.
-const W=1600,H=940,X=W/2,Y=H/2,GOAL=116,BAR=69,DEPTH=69,R=10,G=930,PROJ=.62;
+const W=2000,H=1175,X=W/2,Y=H/2,GOAL=116,BAR=69,DEPTH=69,R=10,G=930,PROJ=.62;
+// Team shape is written for a 1600 x 940 pitch and stretched to fit this one.
+const SX=W/1600,SY=H/940;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)), mix=(a,b,s)=>a+(b-a)*s;
 const length=Math.hypot, dist=(a,b)=>length(b.x-a.x,b.y-a.y), rand=(a,b)=>mix(a,b,Math.random());
 const dir=t=>t?-1:1, at=(t,x)=>t?W-x:x, others=(m,p)=>m.teams[1-p.t];
@@ -615,9 +622,9 @@ const CONFIG=[
 // Formations keep the same seven slots. A slot's role and side decide where it plays.
 const SHAPES={
  '2-3-1':{roles:'GDWWSDM',sides:[0,-1,-1,1,0,1,0],spots:{}},
- '3-2-1':{roles:'GDWWSDD',sides:[0,-1,-1,1,0,1,0],spots:{6:[244,Y]}},
- '2-2-2':{roles:'GDWWSDS',sides:[0,-1,-1,1,-1,1,1],spots:{6:[600,Y+120]}},
- '3-1-2':{roles:'GDMSSDD',sides:[0,-1,0,1,-1,1,0],spots:{2:[464,Y-40],3:[600,Y+140],6:[244,Y]}}
+ '3-2-1':{roles:'GDWWSDD',sides:[0,-1,-1,1,0,1,0],spots:{6:[244*SX,Y]}},
+ '2-2-2':{roles:'GDWWSDS',sides:[0,-1,-1,1,-1,1,1],spots:{6:[600*SX,Y+120*SY]}},
+ '3-1-2':{roles:'GDMSSDD',sides:[0,-1,0,1,-1,1,0],spots:{2:[464*SX,Y-40*SY],3:[600*SX,Y+140*SY],6:[244*SX,Y]}}
 };
 // Career ratings become small multipliers, measured against the average of both teams on the pitch.
 // An even career match therefore plays like a friendly, and the gap between the teams is what counts.
@@ -669,7 +676,7 @@ function give(m,p,protect=.18){
 }
 function kickoff(m,t){
  m.mode='play';m.phase=0;m.charge=null;m.net=null;m.manual=0;m.auto=0;m.particles.length=0;
- const init=[[36,Y],[284,Y-149],[585,Y-290],[585,Y+290],[X-169,Y],[284,Y+149],[464,Y]];
+ const init=[[36,Y],[284*SX,Y-149*SY],[585*SX,Y-290*SY],[585*SX,Y+290*SY],[X-169,Y],[284*SX,Y+149*SY],[464*SX,Y]];
  m.firstTime=0;m.prevPass=null;m.b.vz=0;m.fk=null;
  for(const p of m.players){
   let [x,y]=p.spot||init[p.i];
@@ -1000,9 +1007,9 @@ function keeper(m,p,dt){
   if(p.grab<=0){
    const open=best(m.teams[t].slice(1),q=>{
     const space=Math.min(...others(m,p).map(a=>dist(a,q))),gap=dist(p,q);
-    return Math.abs(gap-428)*.42-Math.min(155,lane(m,p,q))*.84-Math.min(240,space)*1.05
+    return Math.abs(gap-428*SX)*.42-Math.min(155,lane(m,p,q))*.84-Math.min(240,space)*1.05
    });
-   pass(m,p,lane(m,p,open)<44||dist(p,open)>552,open)
+   pass(m,p,lane(m,p,open)<44||dist(p,open)>552*SX,open)
   }
   return
  }
@@ -1053,11 +1060,11 @@ function carrier(m,p,dt){
  }
  let y=Y+Math.sin(m.elapsed*1.73+p.num)*Math.min(89,goalDist*.19);
  if(danger<185&&threat.x<p.x+24)y+=clamp((p.y-threat.y)||1,-1,1)*(185-danger)*1.9;
- run(p,Math.max(24,goalDist-200),clamp(y,42,H-42),cfg.speed*p.pace,dt,8)
+ run(p,Math.max(24,goalDist-200),clamp(y,42,H-42),cfg.speed*1.15*p.pace,dt,8)
 }
 function position(m,p,dt){
- const t=p.t,b=m.b,ownX=at(t,b.x),attacking=m.pos===t,side=p.side,role=p.role,ai=!human(m,t);
- const speed=(ai?m.cfg.speed:197)*p.pace;
+ const t=p.t,b=m.b,ownX=at(t,b.x)/SX,attacking=m.pos===t,side=p.side,role=p.role,ai=!human(m,t);
+ const speed=(ai?m.cfg.speed:197)*p.pace*SX;
  let x,y;
  if(p===b.target&&p.run>0){
   const near=dist(p,b)<121&&b.z<36;
@@ -1083,7 +1090,7 @@ function position(m,p,dt){
   return
  }
  // 2-3-1. The far winger attacks the back post while the near winger provides width.
- const by=b.y-Y,wave=Math.sin(m.elapsed*1.56+p.num*7);
+ const by=(b.y-Y)/SY,wave=Math.sin(m.elapsed*1.56+p.num*7);
  if(attacking){
   if(role==='D'){
    x=clamp(ownX*.615+side*by*.21,172,950);y=Y+by*.36+side*161
@@ -1103,13 +1110,14 @@ function position(m,p,dt){
   else{
    x=clamp(ownX-81+side*by*.26,236,875);
    y=Y+side*(ownX<368?178:248)+by*.32;
-   const mark=best(others(m,p).slice(1).filter(q=>q!==b.owner),q=>length(at(t,q.x)-x,q.y-y));
-   if(mark&&length(at(t,mark.x)-x,mark.y-y)<223){
-    x=mix(x,at(t,mark.x)-48,.49);y=mix(y,mark.y,.54)
+   const mx=q=>at(t,q.x)/SX,my=q=>Y+(q.y-Y)/SY,far=q=>length(mx(q)-x,my(q)-y);
+   const mark=best(others(m,p).slice(1).filter(q=>q!==b.owner),far);
+   if(mark&&far(mark)<223){
+    x=mix(x,mx(mark)-48,.49);y=mix(y,my(mark),.54)
    }
   }
  }
- x=at(t,x);
+ x=at(t,x*SX);y=Y+(y-Y)*SY;
  for(const q of m.teams[t]){
   if(q===p||!q.i)continue;
   const od=dist(q,p)||1;
@@ -1488,18 +1496,18 @@ function stadium(){
  c.save();c.scale(1,PROJ);
  const base=gradient(c,0,-64,0,H+64,'#1a834b','#50b449','#34a84a','#15814b');
  c.fillStyle=base;c.fillRect(-113,-82,W+226,H+164);
- for(let n=-1;n<17;n++){
+ const bands=W/100;for(let n=-1;n<=bands;n++){
   c.fillStyle=n%2?'#00662c30':'#bdfa6721';
-  c.fillRect(Math.max(-51,n*100),-81,n<0||n===16?51:100,H+162)
+  c.fillRect(Math.max(-51,n*100),-81,n<0||n===bands?51:100,H+162)
  }
- const glow=c.createRadialGradient(812,420,29,800,494,977);
+ const glow=c.createRadialGradient(X+12,Y-50,29,X,Y+24,977*SX);
  glow.addColorStop(0,'#abfc5219');glow.addColorStop(.67,'#12773d06');glow.addColorStop(1,'#00473368');
  c.fillStyle=glow;c.fillRect(-113,-65,W+226,H+130);
  for(let i=0;i<2;i++){
   const x=i?W:0,f=i?1:-1;c.fillStyle=gradient(c,x,0,x+f*113,0,'#0c432300','#01193775');
   c.fillRect(x,-65,f*113,H+130)
  }
- for(let i=0;i<119000;i++){
+ for(let i=0;i<119000*SX*SY;i++){
   const x=rnd()*(W+95)-47,y=rnd()*(H+120)-60;
   c.fillStyle=rnd()<.51?'#05341b11':'#e6ff9e15';c.fillRect(x,y,rnd()*2+.65,rnd()*2.5+.48)
  }
@@ -1805,21 +1813,30 @@ function penReady(m){
  const s=m.pen;
  Object.assign(s,{stage:'ready',age:0,aimX:0,aimY:0,charge:0,charging:false,dive:0,height:0,decision:false,
   targetX:0,targetY:0,miss:false,save:false,done:false,flight:0,spin:0});
- if(s.turn===1){
+ Object.assign(s,{foeX:0,foeY:0,sent:false});
+ if(s.turn===1&&!versus){
   s.targetX=(Math.random()<.2?0:Math.random()<.5?-1:1)*220+rand(-29,29);
   s.targetY=[42,101,157][Math.floor(rand(0,3))]+rand(-14,14);
   if(Math.random()<[.2,.092,.04][difficulty]){s.targetY=-20;s.miss=true}
   s.flight=rand(.39,.51)
  }
- sound('whistle');$('announce').textContent=s.turn?'Your turn in goal':'Your penalty'
+ // The guest hears the host's whistle.
+ if(versus?.kind!=='guest')sound('whistle');
+ $('announce').textContent=local()?'Player '+(s.turn+1)+' to shoot':s.turn?'Your turn in goal':'Your penalty'
 }
 function aimPenalty(s){
- const k=movement();
- if(k.x||k.y){s.aimX=Math.abs(k.x)<.38?0:Math.sign(k.x);s.aimY=Math.abs(k.y)<.38?0:Math.sign(k.y)}
+ const snap=n=>Math.abs(n)<.38?0:Math.sign(n),k=movement(),o=local()?movement(1):{x:0,y:0};
+ if(k.x||k.y){s.aimX=snap(k.x);s.aimY=snap(k.y)}
+ if(o.x||o.y){s.foeX=snap(o.x);s.foeY=snap(o.y)}
 }
-function penButton(m,pressed){
+function penButton(m,pressed,t=0){
  const s=m.pen;if(s.stage!=='ready')return;
  aimPenalty(s);
+ if(versus){
+  if(t!==s.turn||s.sent)return;
+  if(pressed)s.charging=true;else if(s.charging)penStrike(m,t);
+  return
+ }
  if(!s.turn){
   if(pressed)s.charging=true;
   else if(s.charging)shootPenalty(m)
@@ -1827,16 +1844,43 @@ function penButton(m,pressed){
   s.decision=true;s.dive=s.aimX;s.height=s.aimY;s.stage='run';s.age=0
  }
 }
+// Against a person. The guest only reports the kick, and the host plays it.
+function penStrike(m,t){
+ const s=m.pen,x=t?s.foeX:s.aimX,y=t?s.foeY:s.aimY;s.charging=false;
+ if(versus.kind==='guest'){s.sent=true;duel.penalty(s.charge,x,y)}else duelShot(m,t,s.charge,x,y)
+}
+function duelShot(m,t,charge,x,y){
+ const s=m.pen;if(!s||s.stage!=='ready'||s.turn!==t)return;
+ s.charge=charge;setShot(s,x,y)
+}
+function stepDuel(m,dt){
+ const s=m.pen;
+ if(s.stage==='ready'){
+  aimPenalty(s);
+  if(s.charging){s.charge=clamp(s.charge+dt*.98,0,1);if(s.charge>=1)penStrike(m,s.turn)}
+  // Nobody can stall: after ten seconds the kick is taken.
+  if(s.age>10&&s.stage==='ready'&&versus.kind!=='guest')duelShot(m,s.turn,s.charging?s.charge:.6,s.turn?s.foeX:s.aimX,s.turn?s.foeY:s.aimY)
+ }else if(s.stage==='run'&&s.age<=.37)aimPenalty(s);
+ else if(s.stage==='run'&&versus.kind!=='guest'){
+  // The keeper goes where they are aiming as the ball is struck. A harder shot needs a closer guess.
+  s.stage='flight';s.age=0;sound(s.charge>.5?'power':'kick');jolt(m,2);
+  s.dive=s.turn?s.aimX:s.foeX;s.height=s.turn?s.aimY:s.foeY;
+  s.save=!s.miss&&length((s.targetX-s.dive*202)/80,(s.targetY-99-s.height*42)/mix(88,56,s.charge))<1
+ }
+}
 function shootPenalty(m){
  const s=m.pen;
- s.stage='run';s.age=0;s.charging=false;
- const accuracy=s.charge>.52&&s.charge<.92?7:31;
- s.targetX=s.aimX*228+rand(-accuracy,accuracy);s.targetY=98+s.aimY*58+rand(-accuracy,accuracy);
- if(s.charge>.92){s.targetY=-24;s.miss=true}
- s.flight=.64-s.charge*.335;
+ setShot(s,s.aimX,s.aimY);
  const read=Math.random()<[.12,.27,.44][difficulty];
  s.dive=read?s.aimX:Math.floor(rand(0,3))-1;
  s.height=read?s.aimY:Math.floor(rand(0,3))-1
+}
+function setShot(s,x,y){
+ s.stage='run';s.age=0;s.charging=false;
+ const accuracy=s.charge>.52&&s.charge<.92?7:31;
+ s.targetX=x*228+rand(-accuracy,accuracy);s.targetY=98+y*58+rand(-accuracy,accuracy);
+ if(s.charge>.92){s.targetY=-24;s.miss=true}
+ s.flight=.64-s.charge*.335
 }
 function penFinish(m){
  const s=m.pen,t=s.turn;
@@ -1853,20 +1897,21 @@ function penFinish(m){
 function stepPens(m,dt){
  const s=m.pen;m.elapsed+=dt;s.age+=dt;
  m.shake*=Math.exp(-dt*14);
- if(s.stage==='ready'){
+ if(versus&&(s.stage==='ready'||s.stage==='run'))stepDuel(m,dt);
+ else if(s.stage==='ready'){
   aimPenalty(s);
   if(s.charging){s.charge=clamp(s.charge+dt*.98,0,1);if(s.charge>=1)shootPenalty(m)}
-  if(s.turn&&s.age>3){s.stage='run';s.age=0;s.dive=0;s.height=0}
+  if(s.turn&&s.age>3){s.stage='run';s.age=0;s.dive=s.aimX;s.height=s.aimY}
  }else if(s.stage==='run'&&s.age>.37){
   s.stage='flight';s.age=0;sound(s.charge>.5||s.turn?'power':'kick');jolt(m,2);
   const extension=s.turn?1:clamp((s.flight-.155)*3.7,.72,1);
   const handX=s.dive*202*extension,handY=99+s.height*42;
-  s.save=!s.miss&&length((s.targetX-handX)/(s.dive?83:65),(s.targetY-handY)/76)<1
+  s.save=!s.miss&&length((s.targetX-handX)/(s.dive?s.turn?95:65:65),(s.targetY-handY)/(s.turn?[140,115,90][difficulty]:76))<1
  }else if(s.stage==='flight'){
   s.spin+=dt*30;
   if(s.age>=s.flight)penFinish(m)
  }else if(s.stage==='result'&&s.age>1.32){
-  if(s.done){sound('end');summary(m);return}
+  if(s.done){sound('end');if(versus)m.mode='over';summary(m);return}
   s.turn=1-s.turn;penReady(m)
  }
 }
@@ -1942,6 +1987,13 @@ function penNet(s){
   c.lineJoin='round';c.lineWidth=w;c.strokeStyle=col;c.beginPath();c.moveTo(-289,317);c.lineTo(-289,116);c.lineTo(289,116);c.lineTo(289,317);c.stroke()
  }
 }
+function penTips(s,ready){
+ const left=Math.ceil(10-s.age),hurry=versus&&ready&&left<=4?'Kick in '+Math.max(1,left)+'!  ':'';
+ if(local())return ['PLAYER '+(s.turn+1)+' SHOOTS',hurry+(s.turn?'P2: aim with arrows, hold and release L.  P1: dive with WASD.':'P1: aim with WASD, hold and release F.  P2: dive with arrows.')];
+ if(s.turn)return ['YOUR DIVE',versus?touchOn()?'Drag to pick your dive. You go when they kick.':'Pick your dive with WASD or arrows. You go when they kick.':
+  touchOn()?'Guess where they will shoot. Drag to aim, then tap Dive.':'Guess where they will shoot. Aim with WASD or arrows, then press J.'];
+ return ['YOUR SHOT',hurry+(touchOn()?'Drag left thumb to aim. Hold Shoot, release in green.':'Aim with WASD or arrows. Hold J and release in green.')]
+}
 function drawPens(m){
  const c=ctx,s=m.pen,scale=Math.min(vw/1024,vh/720);
  if(!penBackdrop)penBackdrop=penaltyGround();
@@ -1973,15 +2025,13 @@ function drawPens(m){
  const by=mix(519,116+s.targetY,f)-Math.sin(f*Math.PI)*32+(done?Math.min(196-s.targetY,s.age*s.age*350):0);
  oval(c,bx,533-f*221,26-f*10,7,'#0d3f3185');
  c.save();c.translate(bx,by);c.scale(2.38-f*.98,2.38-f*.98);drawBall({x:0,y:R/PROJ,z:0,spin:s.spin,tail:[]});c.restore();
- if(ready){
+ // On one screen, showing either aim would give it away.
+ if(ready&&!local()){
   const tx=s.aimX*228,ty=214+s.aimY*58;
   c.strokeStyle=s.turn?'#43edff':'#ffea41';c.lineWidth=4;
   c.beginPath();c.arc(tx,ty,23+2*Math.sin(m.elapsed*6),0,TAU);c.stroke();
   if(tx||ty!==214)oval(c,tx,ty,4.6,4.6,'white');
-  if(s.turn&&s.age>[1.82,2.18,2.53][difficulty]){
-   c.save();c.globalAlpha=.72;
-   oval(c,clamp(s.targetX,-244,244),clamp(116+s.targetY,146,288),12,12,'#ff6c34');c.restore()
-  }
+
  }
  c.textAlign='center';
  rounded(c,-168,20,336,70,15,'#02122ff5');
@@ -1998,14 +2048,14 @@ function drawPens(m){
   rounded(c,-138,346,276,65,15,'#071635ed');c.fillStyle='#ffdb2d';c.font='1000 italic 46px Arial';c.fillText(label,0,399)
  }
  rounded(c,-325,604,650,91,19,'#031738ed');
- c.font='1000 italic 24px Arial';c.fillStyle='#ffdf35';c.fillText(s.turn?'YOUR DIVE':'YOUR SHOT',0,635);
- c.font='700 18px Arial';c.fillStyle='#fff';
- c.fillText(s.turn?touchOn()?'Watch for orange. Drag left thumb to aim, then tap Dive.':'Watch for orange. Aim with WASD or arrows, then press J.':touchOn()?'Drag left thumb to aim. Hold Shoot, release in green.':'Aim with WASD or arrows. Hold J and release in green.',0,663);
+ const [title,tip]=penTips(s,ready);
+ c.font='1000 italic 24px Arial';c.fillStyle='#ffdf35';c.fillText(title,0,635);
+ c.font='700 18px Arial';c.fillStyle='#fff';c.fillText(tip,0,663,630);
  rounded(c,-164,675,328,8,4,'#425473');
- if(!s.turn){
+ if(!s.turn||local()){
   rounded(c,7,675,131,8,3,'#208c6b');rounded(c,138,675,26,8,3,'#e7464a');
   if(s.charge>0)rounded(c,-164,675,s.charge*328,8,3,s.charge>.92?'#f24443':s.charge>.52?'#50ffad':'#ffdf35')
- }else if(ready)rounded(c,-164,675,328*clamp(1-s.age/3,0,1),8,3,'#4deaff');
+ }else if(ready)rounded(c,-164,675,328*clamp(1-s.age/(versus?10:3),0,1),8,3,'#4deaff');
  c.restore()
 }
 
@@ -2015,7 +2065,7 @@ function padLabels(m){
  if(!touchOn())return;
  const b=m.b,own=b.owner?b.owner.t===0:b.last?.t===0&&!!b.target,pen=m.pen;
  const set=(id,text,hide)=>{const el=$(id);if(el.textContent!==text)el.textContent=text;if(el.hidden!==hide)el.hidden=hide};
- set('padShoot',pen?pen.turn?'Dive':'Shoot':own?'Shoot':'Tackle',false);
+ set('padShoot',pen?pen.turn?'Dive':'Shoot':own?'Shoot':'Tackle',!!pen?.turn&&!!versus);
  set('padPass',b.owner===m.active?'Pass':'Switch',!!pen||!!m.fk?.pen);
  set('padLob',own?'Cross':'Slide',!!pen||!!m.fk?.shot);
  set('padSkill','Skill',!!pen||!!m.fk||b.owner!==m.active);
@@ -2089,7 +2139,7 @@ function stampFor(time){
 }
 const career=StickmanCareer({root:$('career'),nations,flag,sound,play:playFixture,home:showHome,setLevel,shapes:SHAPES,getLevel:()=>difficulty});
 const duel=StickmanVersus({$,nations,flag,sound,rival,unlockAudio,play:playVersus,home:showHome,pause:pauseGame,resume:resumeGame,summary,
- command,release:releaseShot,movement,sprinting,jockeying,scoreboard,effects,camera:follow,size:{W,H},
+ command,release:releaseShot,penReady,duelShot,stepDuel,jolt,movement,sprinting,jockeying,scoreboard,effects,camera:follow,size:{W,H},
  team:()=>choice[0],setTeam(i){choice[0]=i;if(choice[1]===i)choice[1]=(i+1)%nations.length;refreshHome()},teams:()=>choice,
  match:()=>match,isPaused:()=>paused,toMode(){mode='versus';refreshHome()}});
 controls();touchControls();duel.invited();requestAnimationFrame(frame);

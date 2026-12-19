@@ -6,15 +6,17 @@ Arcade 7v7 stickman soccer that runs in the browser. No install and no build ste
 
 - **Friendly**: one 2-minute match
 - **Cup**: quarterfinal, semifinal, final
-- **Penalties**: a shootout
+- **Penalties**: a shootout against the computer or a friend
 - **1v1**: play a friend online or on one keyboard
 - **Career**: run a club across two divisions
 
 ## 1v1
 
-Pick **1v1**, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, E, F, G, R, T and Left Shift, player 2 uses the arrow keys, L, K, O, I, U and J.
+Pick **1v1**, choose a match or a penalty shootout, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, E, F, G, R, T and Left Shift, player 2 uses the arrow keys, L, K, O, I, U and J.
 
 Online games connect the two browsers directly with [PeerJS](https://peerjs.com) when the networks allow it. Otherwise the match runs through a free public message relay (HiveMQ, or EMQX as a backup), with a little more delay. Only game data is sent: teams, moves and the match state.
+
+In a shootout, neither player can see where the other is aiming. The keeper dives the way they are aiming at the moment the ball is kicked.
 
 ## Career mode
 
