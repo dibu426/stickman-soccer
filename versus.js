@@ -3,7 +3,7 @@
 // The host runs the whole match. The guest sends inputs, gets about 30 snapshots a second,
 // and sees the pitch mirrored, so both players attack to the right.
 function StickmanVersus(h){
-const {$}=h,{W}=h.size,VERSION=3,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const {$}=h,{W}=h.size,VERSION=4,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',HASH='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
 const RELAYS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],TOPIC='stickman-soccer-1v1/';
 const dialog=$('versus'),body=$('versusBody');
@@ -295,7 +295,7 @@ function share(m){
  send({k:'s',r:round,T:short(m.elapsed),t:short(m.time),md:m.mode,ph:short(m.phase),fr:short(Math.max(0,m.freeze)),sc:m.scorer??-1,pos:m.pos,sh:tens(m.shake),
   pl:m.players.map(p=>FIELDS.map((f,i)=>slim(p[f],i))),b:BALL.map(f=>short(m.b[f])),bo:id(m.b.owner),bl:id(m.b.last),bt:id(m.b.target),bk:m.b.kind,
   a:id(c.active),ch:c.charge?short(c.charge.value):-1,g:m.sides.map(s=>s.goals),
-  e:e&&{text:e.text,accent:e.accent,age:short(e.age),life:e.life,sub:e.sub,side:e.side},net:m.net&&{t:m.net.t,y:m.net.y,z:m.net.z,age:short(m.net.age)},snd:sounds});
+  e:e&&{text:e.text,accent:e.accent,age:short(e.age),life:e.life,sub:e.sub,side:e.side},net:m.net&&{t:m.net.t,y:m.net.y,z:m.net.z,age:short(m.net.age)},fk:m.fk&&{t:m.fk.t,shot:m.fk.shot,pen:m.fk.pen,aim:short(m.fk.aim)},snd:sounds});
  sounds=[];
  if(over&&!ended){ended=true;sendEnd()}
 }
@@ -363,6 +363,7 @@ function apply(m,a,b,f,d){
  if(d.sc>=0)m.scorer=1-d.sc;
  const c=m.c[0];c.active=who(d.a)||c.active;c.charge=d.ch>=0?{p:c.active,value:d.ch}:null;
  m.event=d.e?{...d.e,side:d.e.side===undefined||d.e.side===null?undefined:1-d.e.side}:null;
+ m.fk=d.fk?{t:1-d.fk.t,shot:!!d.fk.shot,pen:!!d.fk.pen,aim:Number(d.fk.aim)||0}:null;
  m.net=d.net?{...d.net,t:1-d.net.t}:null;
  m.sides[0].goals=Number(d.g[1])||0;m.sides[1].goals=Number(d.g[0])||0;
  const score=m.sides[0].goals+'-'+m.sides[1].goals;if(score!==shownScore){shownScore=score;h.scoreboard(m)}
@@ -370,7 +371,7 @@ function apply(m,a,b,f,d){
 function finish(d){
  const m=h.match();if(!m||ended||!Array.isArray(d.sides))return;
  ended=true;
- [1,0].forEach((from,to)=>{for(const k of ['goals','shots','possession','saves'])m.sides[to][k]=Number(d.sides[from]?.[k])||0});
+ [1,0].forEach((from,to)=>{for(const k of ['goals','shots','possession','saves','fouls'])m.sides[to][k]=Number(d.sides[from]?.[k])||0});
  m.time=0;h.scoreboard(m);h.summary(m)
 }
 

@@ -51,6 +51,14 @@ Press Skill with the ball. The direction you hold picks the move:
 
 A standing tackle into a skill move misses. A slide tackle can still stop any move except the flick. Each move uses some stamina.
 
+### Fouls and free kicks
+
+A slide tackle from beside or behind that reaches the player before the ball is a foul.
+
+- Near goal, the defenders build a wall. Press up or down to move the target, then hold and release Shoot to curl the ball in. A soft shot hits the wall, and too much power goes over.
+- Further out, restart with a pass, cross or shot.
+- A foul in the box is a penalty.
+
 ## Files
 
 - `index.html`: menus and match engine
