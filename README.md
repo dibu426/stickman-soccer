@@ -14,7 +14,7 @@ Arcade 7v7 stickman soccer that runs in the browser. No install and no build ste
 
 Pick **1v1**, then **Create game**, and send the link or code to a friend. It works between any two phones or computers. Two people can also share one keyboard: player 1 uses WASD, E, F, G, R, T and Left Shift, player 2 uses the arrow keys, L, K, O, I, U and J.
 
-Online games connect the two browsers directly with [PeerJS](https://peerjs.com), using its public matchmaking service. Some school, work and mobile networks block this.
+Online games connect the two browsers directly with [PeerJS](https://peerjs.com) when the networks allow it. Otherwise the match runs through a free public message relay (HiveMQ, or EMQX as a backup), with a little more delay. Only game data is sent: teams, moves and the match state.
 
 ## Career mode
 

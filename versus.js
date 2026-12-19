@@ -3,10 +3,12 @@
 // The host runs the whole match. The guest sends inputs, gets about 30 snapshots a second,
 // and sees the pitch mirrored, so both players attack to the right.
 function StickmanVersus(h){
-const {$}=h,{W}=h.size,VERSION=2,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const {$}=h,{W}=h.size,VERSION=3,PREFIX='stickman-soccer-1v1-',LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',HASH='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
+const RELAYS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],TOPIC='stickman-soccer-1v1/';
 const dialog=$('versus'),body=$('versusBody');
 let peer=null,conn=null,role=null,code='',view='menu',note='',session=0;
+let air=null,me='',rivalId='',peerTimer=0,joinedAt=0,hereAt=0,hereOn=[],greetAt=0,lostAt=0;
 let round=0,lastHeard=0,mineAgain=false,theirsAgain=false,ended=false,teams=[0,1];
 // host
 let sounds=[],lastShare=0,lastAct=0,lastSeq=0;
@@ -26,8 +28,8 @@ function draw(){
    '<form class="vJoin"><input id="vCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Game code" value="'+esc(code)+'"><button class="secondary" type="submit">Join game</button></form>'+
    '<div class="vLocal"><button class="secondary" data-v="local">Play on one keyboard</button><div class="vKeys"><div><b>Player 1</b><kbd>WASD</kbd> move<br><kbd>F</kbd> shoot <kbd>G</kbd> pass<br><kbd>R</kbd> through <kbd>T</kbd> cross<br><kbd>E</kbd> skill <kbd>Left Shift</kbd> sprint</div><div><b>Player 2</b><kbd>Arrows</kbd> move<br><kbd>L</kbd> shoot <kbd>K</kbd> pass<br><kbd>O</kbd> through <kbd>I</kbd> cross<br><kbd>U</kbd> skill <kbd>J</kbd> sprint</div></div></div>',
   join:()=>'<p class="vSmall">A friend invited you to a 1v1.</p>'+teamPicker()+'<div class="vCode">'+esc(code)+'</div><button class="primary" data-v="join"><span>Join game</span></button>',
-  host:()=>'<p class="vSmall">Send this link, or tell them the code.</p><div class="vCode">'+esc(code)+'</div><button class="primary" data-v="share"><span>'+(navigator.share?'Share link':'Copy link')+'</span></button><input class="vLink" readonly aria-label="Invite link" value="'+esc(link())+'"><p class="vWait">Waiting for your friend. Keep this page open.</p>',
-  wait:()=>'<p class="vWait">Hang on a second.</p>'
+  host:()=>'<p class="vSmall">Send this link, or tell them the code.</p><div class="vCode">'+esc(code)+'</div><button class="primary" data-v="share"><span>'+(navigator.share?'Share link':'Copy link')+'</span></button><input class="vLink" readonly aria-label="Invite link" value="'+esc(link())+'"><p class="vWait">Waiting for your friend. You can switch apps to send the link, then come back here.</p>',
+  wait:()=>'<p class="vWait">Connecting. This can take a few seconds.</p>'
  })[view]()
 }
 function show(v,message=''){view=v;note=message;draw();if(!dialog.open)dialog.showModal()}
@@ -51,7 +53,10 @@ body.addEventListener('click',async e=>{
 // Closing the window cancels an invite. Once a match is on, the window closing means nothing.
 dialog.addEventListener('close',()=>{if(!h.match()&&!dialog.open)leave()});
 
-/* ---------- connection ---------- */
+/* ---------- connection ----------
+   Two routes to the other player. The direct one (PeerJS) is fastest, but some networks block it.
+   The relay passes the same messages through a public message service, and takes over when the
+   direct route does not open or drops during a match. */
 function library(){
  if(window.Peer)return Promise.resolve();
  return new Promise((ok,fail)=>{
@@ -59,90 +64,203 @@ function library(){
   s.onload=ok;s.onerror=()=>{s.remove();fail(new Error('library'))};document.head.append(s)
  })
 }
-const send=data=>{if(conn?.open)try{conn.send(data)}catch{}};
+const now=()=>performance.now();
+const send=data=>{if(conn?.open)conn.send(data)};
+
+// A very small MQTT client: connect, subscribe to one topic, publish.
+const bytes=s=>new TextEncoder().encode(s);
+const text=s=>{const b=bytes(s);return [b.length>>8,b.length&255,...b]};
+function packet(type,head,body=[]){
+ let n=head.length+body.length;const size=[];
+ do{const d=n%128;n=Math.floor(n/128);size.push(n?d|128:d)}while(n);
+ const out=new Uint8Array(1+size.length+head.length+body.length);
+ out[0]=type;out.set(size,1);out.set(head,1+size.length);out.set(body,1+size.length+head.length);return out
+}
+function openRelay(topic,onData,onReady){
+ let closed=false;
+ const lines=RELAYS.map((url,i)=>{
+  const line={ready:false,ws:null,wait:800,timer:0};
+  line.start=()=>{
+   clearTimeout(line.timer);if(closed)return;
+   let ws,data=new Uint8Array(0);
+   const retry=()=>{
+    if(line.ws!==ws)return;
+    line.ready=false;line.ws=null;clearTimeout(line.timer);
+    if(!closed){line.timer=setTimeout(line.start,line.wait);line.wait=Math.min(8000,line.wait*1.7)}
+   };
+   try{ws=new WebSocket(url,'mqtt')}catch{return}
+   line.ws=ws;ws.binaryType='arraybuffer';
+   ws.onopen=()=>ws.send(packet(16,[...text('MQTT'),4,2,0,60,...text('sk'+randomId())]));
+   ws.onclose=ws.onerror=retry;
+   ws.onmessage=e=>{
+    const add=new Uint8Array(e.data),all=new Uint8Array(data.length+add.length);
+    all.set(data);all.set(add,data.length);data=all;
+    for(;;){
+     let size=0,shift=1,at=1,more=true;
+     while(more&&at<data.length&&at<5){const d=data[at++];size+=(d&127)*shift;shift*=128;more=d>127}
+     if(more||data.length<at+size)return;
+     const type=data[0]>>4,body=data.subarray(at,at+size);data=data.slice(at+size);
+     if(type===2){if(body[1]){ws.close();return}ws.send(packet(130,[0,1,...text(topic),0]))}
+     else if(type===9){line.ready=true;line.wait=800;onReady(i)}
+     else if(type===3){
+      const skip=2+(body[0]<<8)+body[1];
+      try{const m=JSON.parse(new TextDecoder().decode(body.subarray(skip)));if(m&&typeof m.f==='string'&&m.d&&typeof m.d==='object')onData(i,m.f.slice(0,20),m.d)}catch{}
+     }
+    }
+   }
+  };
+  line.start();return line
+ });
+ const beat=setInterval(()=>{for(const l of lines)if(l.ready&&l.ws.readyState===1)l.ws.send(new Uint8Array([192,0]))},25000);
+ return {
+  ready:i=>lines[i].ready&&lines[i].ws?.readyState===1,
+  send(i,to,d){
+   if(!this.ready(i))return;
+   const ws=lines[i].ws;
+   // A slow line skips match snapshots, so it never falls further and further behind.
+   if(d.k==='s'&&ws.bufferedAmount>12000)return;
+   ws.send(packet(48,text(to),bytes(JSON.stringify({f:me,d}))))
+  },
+  wake(){for(const l of lines)if(!l.ws||l.ws.readyState>1){l.wait=800;l.start()}},
+  close(){closed=true;clearInterval(beat);for(const l of lines){clearTimeout(l.timer);l.ws?.close()}}
+ }
+}
+const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>LETTERS[n%LETTERS.length]).join('');
+const hostTopic=()=>TOPIC+code+'/host',guestTopic=id=>TOPIC+code+'/'+id;
+const relayLink=(i,from)=>({key:'relay'+i+from,slow:true,get open(){return !!air?.ready(i)},send(d){air?.send(i,role==='host'?guestTopic(from):hostTopic(),d)}});
+function directLink(c){
+ return {key:'direct'+c.connectionId,slow:false,get open(){return !!c.open},
+  send(d){if(d.k==='s'&&c.dataChannel?.bufferedAmount>60000)return;try{c.send(d)}catch{}}}
+}
+
 function leave(){
- session++;send({k:'bye'});
- const p=peer;peer=conn=role=null;buffer=[];
+ send({k:'bye'});session++;
+ const p=peer,a=air;peer=air=conn=role=null;buffer=[];lostAt=joinedAt=hereAt=0;rivalId='';
+ clearTimeout(peerTimer);
  // Give the goodbye a moment to go out.
- if(p)setTimeout(()=>p.destroy(),250)
+ setTimeout(()=>{p?.destroy();a?.close()},300)
 }
 function failed(message,back='menu'){
  const playing=!!h.match();leave();
  if(playing)h.home();
  show(back,message)
 }
-function reason(error){
- return {'peer-unavailable':'That game was not found. Check the code, and that your friend still has the game open.',
-  'browser-incompatible':'This browser cannot play online.',
-  network:'Could not reach the matchmaking service. Check your internet.'}[error.type]||'Could not connect. Please try again.'
-}
-async function connect(id){
- const s=++session;
- try{await library()}catch{if(s===session)failed('Could not load online play. Check your internet.');return null}
- if(s!==session)return null;
+// Open the direct route, and keep trying. Problems here are not fatal, because the relay may still work.
+async function openPeer(s,id,onOpen){
+ const again=()=>{if(s===session&&!conn){clearTimeout(peerTimer);peerTimer=setTimeout(()=>openPeer(s,id,onOpen),3000)}};
+ try{await library()}catch{again();return}
+ if(s!==session)return;
+ peer?.destroy();
  const p=peer=id?new Peer(id):new Peer();
+ p.on('open',()=>{if(s===session&&p===peer)onOpen(p)});
  p.on('error',error=>{
-  if(s!==session)return;
-  if(error.type==='unavailable-id'){host();return}
-  // Losing the matchmaking service does not matter once the two players are linked.
-  if(conn?.open)return;
-  failed(reason(error))
+  if(s!==session||p!==peer)return;
+  if(error.type==='peer-unavailable'){if(!conn)peerTimer=setTimeout(()=>{if(s===session&&!conn&&!p.destroyed)onOpen(p)},3000);return}
+  again()
  });
- p.on('disconnected',()=>{if(s===session&&!conn?.open&&!p.destroyed)p.reconnect()});
- return new Promise(ok=>p.on('open',()=>ok(s===session?p:null)))
+ p.on('disconnected',()=>{if(p===peer)again()});
+ p.on('connection',c=>{if(s===session)wire(c)})
 }
-async function host(){
- code=Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>LETTERS[n%LETTERS.length]).join('');
- show('wait');role='host';
- const p=await connect(PREFIX+code);if(!p)return;
- p.on('connection',c=>{
-  if(conn){c.on('open',()=>{c.send({k:'full'});setTimeout(()=>c.close(),300)});return}
-  conn=c;wire(c)
- });
- show('host')
+function wire(c,onOpen){
+ const s=session,link=directLink(c);
+ c.on('open',()=>{if(s===session)onOpen?.(link)});
+ c.on('data',d=>{if(s===session&&d&&typeof d==='object')incoming(d,link)});
+ c.on('close',()=>{if(s===session&&conn?.key===link.key)lastHeard=-1e9})
 }
-async function join(){
+function host(){
+ session++;code=Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>LETTERS[n%LETTERS.length]).join('');
+ const s=session;me=randomId();role='host';show('wait');
+ const ready=()=>{if(s===session&&view==='wait'&&!h.match())show('host')};
+ air=openRelay(hostTopic(),(i,from,d)=>{if(s===session)incoming(d,relayLink(i,from))},ready);
+ openPeer(s,PREFIX+code,ready);
+ setTimeout(()=>{if(s===session&&view==='wait')failed('Could not reach the online service. Check your internet, or try another network.')},20000)
+}
+function join(){
  code=tidy(code);if(code.length!==5){show('menu','Enter the 5-character code from your friend.');return}
- show('wait');role='guest';
- const p=await connect();if(!p)return;
- const s=session;conn=p.connect(PREFIX+code,{reliable:false,serialization:'json'});wire(conn);
- const c=conn;c.on('open',()=>send({k:'hi',v:VERSION,team:h.team()}));
- setTimeout(()=>{if(s===session&&!c.open)failed('Could not connect to your friend. Some school, work and mobile networks block direct play. Try another network.')},20000)
+ session++;const s=session;me=randomId();role='guest';joinedAt=now();hereAt=0;hereOn=[];show('wait');
+ air=openRelay(guestTopic(me),(i,from,d)=>{if(s===session)incoming(d,relayLink(i,from))},()=>{if(s===session)knock()});
+ openPeer(s,null,p=>{if(!conn)wire(p.connect(PREFIX+code,{reliable:false,serialization:'json'}),link=>{if(!h.match()&&!(conn&&!conn.slow))greet(link)})})
 }
-function wire(c){
- const s=session;lastHeard=performance.now();
- c.on('data',data=>{if(s===session&&c===conn&&data&&typeof data==='object'){lastHeard=performance.now();receive(data)}});
- c.on('close',()=>{if(s===session&&c===conn)gone()});
- c.on('error',()=>{if(s===session&&c===conn&&!c.open)gone()})
+const everyRelay=d=>RELAYS.forEach((_,i)=>air?.send(i,hostTopic(),d));
+const knock=()=>{if(role==='guest'&&!conn)everyRelay({k:'knock'})};
+function greet(link){conn=link;greetAt=now();hello()}
+const hello=()=>send({k:'hi',v:VERSION,team:h.team(),id:me});
+
+// Messages about the connection itself. The rest only count when they come from the current opponent.
+function incoming(d,link){
+ if(role==='host'){
+  if(d.k==='knock'){link.send({k:'here'});return}
+  if(d.k==='hi'){
+   const id=String(d.id);
+   if(d.v!==VERSION){link.send({k:'old'});return}
+   if(h.match()){
+    if(id!==rivalId)link.send({k:'full'});
+    else{conn=link;send({k:'go',teams,r:round})}
+    return
+   }
+   conn=link;rivalId=id;teams=[h.team(),teamId(d.team)];round=0;begin();send({k:'go',teams,r:round});
+   // The host may still be in another app, sending the invite.
+   if(document.hidden)h.pause();
+   return
+  }
+  if(d.k==='back'){
+   if(!h.match()||String(d.id)!==rivalId){link.send({k:'bye'});return}
+   conn=link;found();
+   if(d.r!==round)send({k:'go',teams,r:round});
+   h.pause(true);send({k:'back'});return
+  }
+ }else if(role==='guest'){
+  if(d.k==='here'){if(!hereAt)hereAt=now();if(!hereOn.some(l=>l.key===link.key))hereOn.push(link);return}
+  if(d.k==='back'){if(h.match()&&lostAt){conn=link;found();h.pause(true)}return}
+ }
+ if(!conn||link.key!==conn.key)return;
+ found();receive(d)
 }
-function gone(){
- if(role==='host'&&!h.match()){conn=null;return}
- failed('Your friend left the game.')
-}
-setInterval(()=>{
- if(!conn?.open)return;
+function found(){lastHeard=now();if(lostAt){lostAt=0;if(h.isPaused())$('pausedTitle').textContent='Reconnected'}}
+// Best relay first: they are listed in order of preference.
+const bestRelay=()=>hereOn.filter(l=>l.open).sort((a,b)=>a.key<b.key?-1:1)[0];
+function tick(){
+ if(!role)return;
+ const t=now();
+ if(!h.match()){
+  if(role!=='guest')return;
+  if(!conn){
+   knock();
+   // Give the direct route a few seconds, then use the relay.
+   if(hereAt&&t-hereAt>4000&&bestRelay())greet(bestRelay());
+   else if(!hereAt&&t-joinedAt>7000)waiting('No answer yet. Check the code, and ask your friend to open the game again. Still trying\u2026');
+   if(t-joinedAt>180000)failed('That game was not found. Ask your friend for a new link.')
+  }else if(t-greetAt>6000){conn=null;hereAt=hereAt||0;if(bestRelay())greet(bestRelay())}
+  else hello();
+  return
+ }
  send({k:'ping'});
- if(h.match()&&!h.isPaused()&&performance.now()-lastHeard>9000)failed('Lost the connection to your friend.')
-},1000);
+ if(ended&&role==='host')sendEnd();
+ if(mineAgain&&role==='guest')send({k:'again',r:round});
+ if(t-lastHeard<4500)return;
+ if(!lostAt)lostAt=t;
+ if(!h.isPaused())h.pause('Reconnecting');
+ if(role==='guest')everyRelay({k:'back',r:round,id:me});
+ if(t-lostAt>60000&&!document.hidden)failed('Lost the connection to your friend.')
+}
+function waiting(message){const el=body.querySelector('.vWait');if(view==='wait'&&el&&el.textContent!==message)el.textContent=message}
+setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role){air?.wake();tick()}});
 window.addEventListener('pagehide',()=>send({k:'bye'}));
 
 function begin(){
  round++;mineAgain=theirsAgain=ended=false;sounds=[];buffer=[];clock=0;lastShare=lastSeq=lastAct=0;acts=[];actId=seq=sentAt=0;sentKey='';shownScore='';
- lastHeard=performance.now();h.play({kind:role,teams})
+ found();h.play({kind:role,teams})
 }
 const teamId=n=>Number.isInteger(n)&&n>=0&&n<h.nations.length?n:1;
 function receive(d){
  switch(d.k){
-  case 'hi':
-   if(role!=='host'||h.match())return;
-   if(d.v!==VERSION){send({k:'old'});return}
-   teams=[h.team(),teamId(d.team)];round=0;begin();send({k:'go',teams,r:round});break;
   case 'go':
-   if(role!=='guest')return;
+   if(role!=='guest'||(h.match()&&d.r===round))return;
    teams=[teamId(d.teams?.[0]),teamId(d.teams?.[1])];round=Number(d.r)-1||0;begin();break;
   case 'full':failed('That game already has two players.');break;
   case 'old':failed('You two have different versions. Both refresh the page and try again.');break;
-  case 'bye':gone();break;
+  case 'bye':if(h.match())failed('Your friend left the game.');break;
   case 's':if(role==='guest'&&d.r===round)queue(d);break;
   case 'i':if(role==='host'&&d.r===round)input(d);break;
   case 'pause':
@@ -152,7 +270,9 @@ function receive(d){
    else h.resume(true);
    break;
   case 'end':if(role==='guest'&&d.r===round)finish(d);break;
-  case 'again':if(d.r===round){theirsAgain=true;rematch()}break
+  case 'again':
+   if(d.r===round){theirsAgain=true;rematch()}
+   else if(role==='host'&&d.r===round-1)send({k:'go',teams,r:round})
  }
 }
 function rematch(){
@@ -169,7 +289,7 @@ const slim=(n,i)=>i<4?tens(n):short(n);
 function share(m){
  if(!conn?.open)return;
  const over=m.mode==='over'&&m.phase>1.42;
- if(m.elapsed-lastShare<.031&&!over)return;
+ if(m.elapsed-lastShare<(conn.slow?.055:.031)&&!over)return;
  lastShare=m.elapsed;
  const id=p=>p?p.t*7+p.i:-1,e=m.event,c=m.c[1];
  send({k:'s',r:round,T:short(m.elapsed),t:short(m.time),md:m.mode,ph:short(m.phase),fr:short(Math.max(0,m.freeze)),sc:m.scorer??-1,pos:m.pos,sh:tens(m.shake),
@@ -177,8 +297,9 @@ function share(m){
   a:id(c.active),ch:c.charge?short(c.charge.value):-1,g:m.sides.map(s=>s.goals),
   e:e&&{text:e.text,accent:e.accent,age:short(e.age),life:e.life,sub:e.sub,side:e.side},net:m.net&&{t:m.net.t,y:m.net.y,z:m.net.z,age:short(m.net.age)},snd:sounds});
  sounds=[];
- if(over&&!ended){ended=true;send({k:'end',r:round,sides:m.sides})}
+ if(over&&!ended){ended=true;sendEnd()}
 }
+function sendEnd(){const m=h.match();if(m)send({k:'end',r:round,sides:m.sides})}
 const unit=n=>Math.max(-1,Math.min(1,Number(n)||0));
 function input(d){
  const m=h.match();if(!m)return;
@@ -193,10 +314,10 @@ function input(d){
 
 /* ---------- guest: inputs out, snapshots in ---------- */
 function sendInput(force){
- const k=h.movement(),d={x:short(k.x),y:short(k.y),s:+h.sprinting(0),j:+h.jockeying(0)},key=d.x+','+d.y+','+d.s+','+d.j,now=performance.now();
- if(!force&&key===sentKey&&now-sentAt<80)return;
- if(!force&&now-sentAt<14)return;
- sentKey=key;sentAt=now;send({k:'i',r:round,n:++seq,...d,acts})
+ const k=h.movement(),d={x:short(k.x),y:short(k.y),s:+h.sprinting(0),j:+h.jockeying(0)},key=d.x+','+d.y+','+d.s+','+d.j,t=now();
+ if(!force&&key===sentKey&&t-sentAt<(conn?.slow?150:80))return;
+ if(!force&&t-sentAt<(conn?.slow?45:14))return;
+ sentKey=key;sentAt=t;send({k:'i',r:round,n:++seq,...d,acts})
 }
 function act(key){acts.push([++actId,key]);if(acts.length>10)acts.shift();sendInput(true)}
 function queue(d){
@@ -216,7 +337,7 @@ function follow(m,dt){
  sendInput();
  if(!buffer.length)return;
  // Play slightly behind the newest snapshot, so uneven arrival does not show as stutter.
- const goal=buffer[buffer.length-1].T-.065;
+ const goal=buffer[buffer.length-1].T-(conn?.slow?.1:.065);
  clock+=dt;if(Math.abs(goal-clock)>.35)clock=goal;else clock+=(goal-clock)*Math.min(1,dt*3);
  while(buffer.length>2&&buffer[1].T<=clock)buffer.shift();
  const a=buffer[0],b=buffer[1]||a,f=b===a?1:Math.max(0,Math.min(1,(clock-a.T)/(b.T-a.T||1))),d=f>.5?b:a;
@@ -262,7 +383,7 @@ return {
  },
  leave,share,act,follow,
  heard(type){if(sounds.length<6)sounds.push(type)},
- pause(on){lastHeard=performance.now();send({k:'pause',on})},
+ pause(on){send({k:'pause',on})},
  again(){mineAgain=true;send({k:'again',r:round});rematch()}
 }
 }

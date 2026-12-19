@@ -145,9 +145,9 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 @media(max-height:630px){#help{font-size:.9rem}}
 @media(max-width:500px){#teams button{gap:.46em;padding:.85em .54em}}
 </style>
-<link rel="stylesheet" href="career.css">
-<link rel="stylesheet" href="touch.css">
-<link rel="stylesheet" href="versus.css">
+<link rel="stylesheet" href="career.css?v=5">
+<link rel="stylesheet" href="touch.css?v=5">
+<link rel="stylesheet" href="versus.css?v=5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -257,8 +257,8 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <button class="primary" id="rematch"><span>Rematch</span><svg viewBox="0 0 38 28"><use href="#chev"/></svg></button>
 <button class="secondary menu">Main Menu</button>
 </dialog>
-<script src="career.js"></script>
-<script src="versus.js"></script>
+<script src="career.js?v=5"></script>
+<script src="versus.js?v=5"></script>
 <script>
 'use strict';
 (()=>{
@@ -331,7 +331,7 @@ function playFixture(f){fixture=f;cup=null;$('career').hidden=true;start(true)}
 function pauseGame(remote){
  if(!match||match.mode==='over'||paused||$('result').open)return;
  releaseKeys();paused=true;$('paused').querySelector('.menu').textContent=fixture||versus?'Leave Match':'Main Menu';
- $('pausedTitle').textContent=remote===true?'Friend paused':'Paused';if(online()&&remote!==true)duel.pause(true);$('paused').showModal()
+ $('pausedTitle').textContent=remote===true?'Friend paused':remote||'Paused';if(online()&&!remote)duel.pause(true);$('paused').showModal()
 }
 function resumeGame(remote){
  if(!paused||$('result').open)return;
