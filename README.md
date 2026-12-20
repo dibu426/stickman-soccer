@@ -44,6 +44,14 @@ On a phone or tablet, use the on-screen joystick and buttons: drag further to sp
 | Shift / O / P | Sprint | Sprint |
 | Esc / H | Pause / sound | Pause / sound |
 
+### Match atmosphere
+
+- The crowd reacts to play: it claps, sings, does the wave and jumps when its team scores.
+- Scorers run to the corner and celebrate. Against the computer, press any action button to skip it.
+- Each match gets a clear night, rain, snow or a sunset. Weather is only for looks.
+- A commentator uses a voice already on your device. Turn it off from the pause menu, or press H to mute everything.
+- Slow devices switch to a still crowd by themselves.
+
 ### Finesse and power shots
 
 Hold the button and release it in the green zone, like a normal shot.
@@ -77,5 +85,6 @@ A slide tackle from beside or behind that reaches the player before the ball is 
 - `index.html`: menus and match engine
 - `career.js`, `career.css`: career mode
 - `versus.js`, `versus.css`: 1v1 menus and online play
+- `life.js`: crowd, officials, celebrations, weather, crowd noise and commentator
 - `touch.css`: touch controls and phone layouts
 - `art.png`: title artwork
