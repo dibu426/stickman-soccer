@@ -757,6 +757,7 @@ function doSkill(p,dt){
  const a=p.move==='turn'?p.from+p.spin*Math.min(1,u*1.15):p.to,v=speed*p.pace*(p.move==='turn'&&u<.3?.35:1);
  p.fx=Math.cos(a);p.fy=Math.sin(a);p.vx=Math.cos(p.to)*v;p.vy=Math.sin(p.to)*v
 }
+const canTackle=(m,p)=>p.cool<=0&&p.stun<=0&&p.rest<=0&&p.slide<=0&&p.kick<=.13&&dist(p,m.b)<72&&!(m.b.owner&&m.protect>0);
 function tackle(m,p,slide){
  if(p.stun>0||p.rest>0||p.slide>0||p.cool>0||p.kick>.13)return;
  const b=m.b,e=b.owner||b,d=dist(p,e)||1;
@@ -798,7 +799,8 @@ function command(m,key,t=0){
   if(key===0)switchPlayer(m,t)
  }else if(!b.owner||b.owner.t!==t){
   if(key===0)switchPlayer(m,t);
-  else if(key<FINESSE)tackle(m,p,key===1)
+  // A tackle pressed too early, or while recovering, waits a moment and goes in once it can reach.
+  else if(key<FINESSE){if(key!==1&&isUser(m,p)&&!canTackle(m,p))c.queue=.6;else tackle(m,p,key===1)}
  }
 }
 function releaseShot(m,t=0,button=0){
@@ -1032,6 +1034,7 @@ function control(m,p,dt){
  const defend=b.owner!==p&&(!b.owner||theirs),jockey=defend&&jockeying(p.t);
  const sprint=sprinting(p.t)&&(dx||dy)&&!jockey&&!p.winded;
  p.sprint=!!sprint;
+ if(c.queue>0){c.queue-=dt;if(!defend||b.owner===p)c.queue=0;else if(canTackle(m,p)){c.queue=0;tackle(m,p,false)}}
  if(p.move){
   if(b.owner===p){if(p.skill>0){doSkill(p,dt);return}p.boost=.6;m.protect=Math.max(m.protect,.14)}
   p.move='';p.skill=0
@@ -1040,6 +1043,8 @@ function control(m,p,dt){
  else p.stamina=Math.min(1,p.stamina+dt*((dx||dy)?.125:.205));
  if(p.stamina>.28)p.winded=false;
  const speed=(sprint?316:jockey?164:225)*(c.charge?c.charge.key===POWER?.76:.9:1)*(p.boost>0&&b.owner===p?1.2:1)*p.pace;
+ // With a tackle waiting and no direction held, close in on the ball.
+ if(c.queue>0&&!dx&&!dy){run(p,b.x,b.y,240*p.pace,dt,14);return}
  if(!b.owner&&b.age>1.23&&dist(b,p)<173&&!dx&&!dy){run(p,b.x,b.y,211,dt,15);return}
  if(jockey&&dist(p,b)<64&&theirs&&p.cool<=0)tackle(m,p,false);
  else if(!b.owner&&b.target===p&&p.run>0&&c.manual<=0){
@@ -1213,7 +1218,7 @@ function simulatePlayers(m,dt){
    if(Math.random()<dt*36)particles(m,p.x,p.y,2)
   }else if(p.rest>0){p.vx*=.925;p.vy*=.925}
   else if(p.stun>0){p.vx*=.95;p.vy*=.95}
-  else if(p.tackle>.074){p.vx=p.fx*165;p.vy=p.fy*165}
+  else if(p.tackle>.074){const v=isUser(m,p)?250:165;p.vx=p.fx*v;p.vy=p.fy*v}
   else if(!p.i)keeper(m,p,dt);
   else if(isUser(m,p))control(m,p,dt);
   else if(p===m.b.owner)carrier(m,p,dt);
