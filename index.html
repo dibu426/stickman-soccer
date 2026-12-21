@@ -247,7 +247,7 @@ dialog .icon.close{position:absolute;top:.85rem;right:.8rem;background:none;bord
 <div><kbd>Esc</kbd> · <kbd>H</kbd></div><div>Pause · Sound</div><div>Pause · Sound</div>
 </div>
 <p class="keyHelp"><strong>Skill moves</strong> &nbsp;Press E while holding a direction: towards goal flicks the ball over a defender, up or down sidesteps, back spins away. With no direction you do a stepover. Each move uses some stamina.</p>
-<p class="keyHelp"><strong>Shooting</strong> &nbsp;Hold a shot key and release it in the green zone. Finesse curls around defenders into the corner but is slower. Power is very fast and hard to hold, but less accurate and slower to charge. Tap J as a cross arrives for a header or volley.</p>
+<p class="keyHelp"><strong>Shooting</strong> &nbsp;Hold a shot key and release it in the green zone, or tap it for a quick snap shot.Finesse curls around defenders into the corner but is slower. Power is very fast and hard to hold, but less accurate and slower to charge. Tap J as a cross arrives for a header or volley.</p>
 <p class="keyHelp"><strong>Fouls</strong> &nbsp;Sliding in from behind gives away a free kick, or a penalty in the box. Near goal, press up or down to move the target, then hold and release J. A soft shot hits the wall.</p>
 <p class="keyHelp"><strong>Penalties</strong> &nbsp;Use the movement keys to aim or choose a dive. Hold and release J to shoot, or tap J to dive. Against a friend, just hold a direction: you dive when they kick.</p>
 <button class="secondary close">Got it</button>
@@ -775,7 +775,7 @@ function tackle(m,p,slide){
 }
 // Shot buttons. A finesse shot curls into the corner. A power shot is faster but less accurate.
 const SHOOT=2,FINESSE=5,POWER=6,isShot=key=>key===SHOOT||key===FINESSE||key===POWER;
-const chargeUp=(charge,dt)=>{charge.value=Math.min(1,charge.value+dt*(charge.key===POWER?.84:1.03))};
+const chargeUp=(charge,dt)=>{charge.value=Math.min(1,charge.value+dt*(charge.key===POWER?1.15:1.45))};
 function command(m,key,t=0){
  if(m.mode==='goal'&&!m.duel&&m.phase>1.8)m.phase=9;
  if(m.mode!=='play')return;
@@ -790,7 +790,8 @@ function command(m,key,t=0){
   return
  }
  if(b.owner===p){
-  if(isShot(key)){if(!c.charge)c.charge={p,value:0,key}}
+  // Starting a shot shields the ball for a moment against the computer, so the shot gets away.
+  if(isShot(key)){if(!c.charge){c.charge={p,value:0,key};if(!m.duel)m.protect=Math.max(m.protect,.45)}}
   else pass(m,p,key===1,null,key===3)
  }else if(!b.owner&&b.last?.t===t&&b.target){
   if(isShot(key)){c.firstTime=.62;p.heading=b.z>26?.42:0}
@@ -802,7 +803,9 @@ function command(m,key,t=0){
 }
 function releaseShot(m,t=0,button=0){
  const c=m.c[t];if(!c.charge||(button&&button!==c.charge.key))return;
- const {p,value,key}=c.charge;c.charge=null;
+ const {p,value:v,key}=c.charge;c.charge=null;
+ // A quick tap still gives a proper snap shot.
+ const value=Math.max(v,key===POWER?.3:.4);
  if(m.mode==='play'&&m.b.owner===p)shoot(m,p,value,0,key)
 }
 function kick(m,p,dx,dy,speed,z,kind,target=null,style=0){
@@ -1036,7 +1039,7 @@ function control(m,p,dt){
  if(sprint){p.stamina=Math.max(0,p.stamina-dt*.225*p.drain);if(p.stamina===0)p.winded=true}
  else p.stamina=Math.min(1,p.stamina+dt*((dx||dy)?.125:.205));
  if(p.stamina>.28)p.winded=false;
- const speed=(sprint?316:jockey?164:225)*(c.charge?c.charge.key===POWER?.62:.77:1)*(p.boost>0&&b.owner===p?1.2:1)*p.pace;
+ const speed=(sprint?316:jockey?164:225)*(c.charge?c.charge.key===POWER?.76:.9:1)*(p.boost>0&&b.owner===p?1.2:1)*p.pace;
  if(!b.owner&&b.age>1.23&&dist(b,p)<173&&!dx&&!dy){run(p,b.x,b.y,211,dt,15);return}
  if(jockey&&dist(p,b)<64&&theirs&&p.cool<=0)tackle(m,p,false);
  else if(!b.owner&&b.target===p&&p.run>0&&c.manual<=0){
